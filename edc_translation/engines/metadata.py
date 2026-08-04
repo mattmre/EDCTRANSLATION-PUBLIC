@@ -96,7 +96,7 @@ def infer_provider_family(engine_id: str) -> str:
         return "ct2_nmt"
     if "cloud" in lowered or "vertex" in lowered or "gemini" in lowered:
         return "llm_cloud"
-    if "llm" in lowered:
+    if "qwen" in lowered or "llm" in lowered:
         return "llm_local"
     return "unknown"
 
@@ -106,6 +106,17 @@ def quality_scores_payload(
     *,
     quality_class: str,
 ) -> dict[str, Any]:
+    """Return the TranslationBundle ``quality_scores`` payload.
+
+    Only spans carrying a non-null ``quality_score`` contribute to the
+    aggregate. Engines that emit no quality signal (e.g. passthrough and CT2)
+    therefore yield ``mean_score=None``; in that case ``below_threshold_count``
+    is ``0`` because *no* spans were measured, NOT because all spans passed.
+    Consumers must treat ``mean_score is None`` as "quality was never measured"
+    and must not read ``below_threshold_count == 0`` as a positive quality
+    assertion when ``mean_score`` is ``None``.
+    """
+
     scores = [
         span["quality_score"]
         for span in translated_spans

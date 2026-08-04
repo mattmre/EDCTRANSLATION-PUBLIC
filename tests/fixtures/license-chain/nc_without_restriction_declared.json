@@ -1,0 +1,27 @@
+{
+  "manifest_version": "v3.5",
+  "source_model": {
+    "model_id": "example.org/non-commercial-foundation",
+    "license": "cc-by-nc-4.0",
+    "license_source": "spdx_match_from_repo_LICENSE_file"
+  },
+  "derivative_model": {
+    "model_id": "example.org/non-commercial-derivative",
+    "license": "cc-by-nc-4.0",
+    "license_source": "spdx_match_from_repo_LICENSE_file"
+  },
+  "conversion_method": "fine-tune-full",
+  "license_chain": [
+    {
+      "model_id": "example.org/non-commercial-foundation",
+      "license": "cc-by-nc-4.0",
+      "license_source": "spdx_match_from_repo_LICENSE_file"
+    },
+    {
+      "model_id": "example.org/non-commercial-derivative",
+      "license": "cc-by-nc-4.0",
+      "license_source": "spdx_match_from_repo_LICENSE_file"
+    }
+  ],
+  "usage_restrictions": []
+}

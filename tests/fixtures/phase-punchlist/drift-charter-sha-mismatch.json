@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "lane_id": "lane-translation-engine-v2",
+  "charter_sha": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "generated_at_iso8601": "2026-05-13T11:42:00.000Z",
+  "items": [
+    {
+      "id": "P1-001",
+      "phase": "phase-1",
+      "text": "Wire R10 evidence-tier check.",
+      "status": "open"
+    }
+  ]
+}

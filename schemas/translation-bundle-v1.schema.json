@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "urn:edc-translation:schemas:translation-bundle-v1",
+  "$id": "https://ocr-local.dev/schemas/translation-bundle-v1.schema.json",
   "title": "EDC TranslationBundle v1",
   "description": "Versioned translation bundle produced by the translation side and consumed by OCR or downstream systems.",
   "type": "object",

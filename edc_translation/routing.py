@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from edc_translation.errors import auto_route_unavailable_message
 from edc_translation.engines import get_engine
+from edc_translation.governance import _coerce_strict_bool
 
 if TYPE_CHECKING:
     from edc_translation.engines.base import TranslationEngine
@@ -43,6 +44,15 @@ class EngineRoutingPolicy:
     allow_nc_licensed: bool = False
     preferred_engine_ids: tuple[str, ...] = field(default_factory=tuple)
 
+    def __post_init__(self) -> None:
+        # Final NC gate: string "false" must not truthily enable NC engines
+        # (defense-in-depth after service/WorkItem coerce; direct callers).
+        object.__setattr__(
+            self,
+            "allow_nc_licensed",
+            _coerce_strict_bool(self.allow_nc_licensed, field="allow_nc_licensed"),
+        )
+
 
 @dataclass(frozen=True)
 class EngineAvailability:
@@ -58,11 +68,51 @@ def resolve_provider_id(
     *,
     policy: EngineRoutingPolicy | None = None,
 ) -> str:
-    """Resolve explicit provider ids or opt-in ``auto`` routing."""
+    """Resolve explicit provider ids or opt-in ``auto`` routing.
 
+    Explicit providers skip auto candidate selection but still enforce the same
+    NC-license policy classification used by auto routing so fail-open licensing
+    cannot be bypassed by naming a CC-BY-NC engine directly.
+    """
+
+    policy = policy or EngineRoutingPolicy()
     if provider_id != AUTO_PROVIDER_ID:
+        enforce_nc_license_policy(provider_id, policy=policy)
         return provider_id
     return select_auto_provider_id(request, policy=policy)
+
+
+def enforce_nc_license_policy(
+    provider_id: str,
+    *,
+    policy: EngineRoutingPolicy | None = None,
+    capability: "EngineCapability | None" = None,
+) -> None:
+    """Fail closed when an NC-licensed engine is selected without allowance.
+
+    Uses the same capability.license classification as auto routing (``"nc"``
+    substring, case-insensitive). Raises :class:`RoutingError` before model
+    execution so explicit, auto, and post-resolution policy checks share one
+    gate. Unknown / unregistered provider ids are left for later resolution.
+    """
+
+    policy = policy or EngineRoutingPolicy()
+    resolved_capability = capability
+    if resolved_capability is None:
+        try:
+            resolved_capability = get_engine(provider_id).capability
+        except KeyError:
+            return
+    if _is_nc_licensed(resolved_capability) and not policy.allow_nc_licensed:
+        raise RoutingError(
+            f"NC license blocked for provider {provider_id}",
+            diagnostics={
+                "provider_id": provider_id,
+                "license": resolved_capability.license,
+                "allow_nc_licensed": policy.allow_nc_licensed,
+                "reason": "NC license blocked",
+            },
+        )
 
 
 def select_auto_provider_id(
@@ -238,12 +288,12 @@ def _supports_pair(
     source_language: str,
     target_language: str,
 ) -> bool:
-    if capability.supports_pairs == "any":
-        return True
+    supports_pairs = capability.supports_pairs
+    if isinstance(supports_pairs, str):
+        return supports_pairs == "any"
     pair = (source_language.lower(), target_language.lower())
     return pair in {
-        (source.lower(), target.lower())
-        for source, target in capability.supports_pairs
+        (source.lower(), target.lower()) for source, target in supports_pairs
     }
 
 

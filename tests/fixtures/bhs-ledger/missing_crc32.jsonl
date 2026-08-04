@@ -1,0 +1,1 @@
+{"ts": "2026-05-13T12:00:00.000Z", "record_kind": "score_init", "pr_ref": "branch:claude/issue-37-no-crc", "criterion": "bhs_self_draft", "delta_from": 0, "delta_to": 90, "evidence_kind": "rubric_recompute", "evidence_ref": "tests/fixtures/bhs-ledger/missing_crc32.jsonl", "why_other_unchanged": [], "reviewer_agent": "fixture-author"}

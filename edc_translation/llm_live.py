@@ -6,10 +6,11 @@ import csv
 import os
 import subprocess
 import time
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable
-from urllib.parse import quote, urljoin
+from typing import Any, Callable, cast
+from urllib.parse import quote, urljoin, urlparse
 
 from edc_translation.http_json import JsonHttpClient, JsonHttpError
 from edc_translation.quality import score_translation_pair
@@ -17,19 +18,67 @@ from edc_translation.quality import score_translation_pair
 LIVE_SMOKE_ENV = "EDC_TRANSLATION_LIVE_SMOKE"
 DEFAULT_SMOKE_TEXT = "Translate this sentence."
 DEFAULT_MAX_TOKENS = 64
+DEFAULT_MAX_INPUT_CHARS = 8000
 NVIDIA_SMI_TIMEOUT_SECONDS = 5
 
 LOCAL_BASE_URL_ENV = "EDC_TRANSLATION_LOCAL_LLM_BASE_URL"
 LOCAL_MODEL_IDS_ENV = "EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS"
 LOCAL_LLM_API_KEY_ENV = "EDC_TRANSLATION_LOCAL_LLM_API_KEY"
+MAX_LOCAL_PROVIDER_MODEL_IDS = 32
+MAX_LOCAL_PROVIDER_MODEL_ID_CHARS = 256
 OPENROUTER_API_KEY_ENV = "OPENROUTER_API_KEY"
 OPENROUTER_MODEL_IDS_ENV = "EDC_TRANSLATION_OPENROUTER_MODEL_IDS"
 GOOGLE_API_KEY_ENVS = ("GOOGLE_API_KEY", "GEMINI_API_KEY")
 GOOGLE_MODEL_ID_ENV = "EDC_TRANSLATION_GOOGLE_MODEL_ID"
 
+# Loopback/local hosts that satisfy the local_openai_compat ``local_only``
+# retention guarantee. Canonical here so both the engine translate path and the
+# CLI/smoke ``_translate_for_provider`` path enforce the identical set.
+_LOCAL_HOSTS = {
+    "localhost",
+    "127.0.0.1",
+    "::1",
+    "host.docker.internal",
+    # docker-compose.local.yml lab OpenAI-compat double (service name lab-llm).
+    # Must not contain the substring "mock" (see _is_mock_local_runtime).
+    "lab-llm",
+}
+
+
+def local_base_url_is_allowed(base_url: str) -> bool:
+    """Return whether *base_url* is a canonical local OpenAI HTTP endpoint.
+
+    The local provider promises local-only retention, so URLs containing
+    credentials, query/fragment data, arbitrary paths, or hosts outside the
+    loopback/explicit Docker host bridge allowlist are rejected before any
+    request is attempted.
+    """
+
+    try:
+        parsed = urlparse(base_url)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme in {"http", "https"}
+        and (parsed.hostname or "").casefold() in _LOCAL_HOSTS
+        and parsed.username is None
+        and parsed.password is None
+        and parsed.query == ""
+        and parsed.fragment == ""
+        and parsed.params == ""
+        and parsed.path.rstrip("/") in {"", "/v1"}
+        and (port is None or 1 <= port <= 65535)
+    )
+
+
+# Internal compatibility name used by the engine module. Keep it as an alias so
+# runtime calls and readiness are guaranteed to share the same policy function.
+_base_url_is_local = local_base_url_is_allowed
+
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-MOCK_LOCAL_MODEL_IDS = {"mock-translation-smoke"}
+MOCK_LOCAL_MODEL_IDS = {"edc-local-smoke"}
 TRANSLATION_CT2_MODEL_DIR_ENV = "TRANSLATION_CT2_MODEL_DIR"
 TRANSLATION_GPU_MODEL_PROVENANCE_EVIDENCE_ENV = "TRANSLATION_GPU_MODEL_PROVENANCE_EVIDENCE"
 
@@ -61,7 +110,19 @@ class ProviderSmokeResult:
         return asdict(self)
 
 
-def live_smoke_enabled(env: dict[str, str] | None = None) -> bool:
+@dataclass(frozen=True)
+class LocalProviderConfiguration:
+    present: bool
+    valid: bool
+    detail: str
+    reason: str
+    base_url: str
+    model_ids: tuple[str, ...]
+    live_enabled: bool
+    api_key_configured: bool
+
+
+def live_smoke_enabled(env: Mapping[str, str] | None = None) -> bool:
     if env is None:
         env = os.environ
     return env.get(LIVE_SMOKE_ENV) == "1"
@@ -71,6 +132,116 @@ def split_model_ids(value: str | None) -> list[str]:
     if not value:
         return []
     return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def validate_local_provider_configuration(
+    env: Mapping[str, str] | None = None,
+    *,
+    require_model_ids: bool = True,
+    require_live_gate: bool = False,
+    reject_mock_runtime: bool = False,
+) -> LocalProviderConfiguration:
+    """Validate local provider config without performing provider or model I/O."""
+
+    if env is None:
+        env = os.environ
+    base_url = env.get(LOCAL_BASE_URL_ENV, "").strip()
+    raw_model_ids = env.get(LOCAL_MODEL_IDS_ENV, "")
+    raw_parts = raw_model_ids.split(",") if raw_model_ids.strip() else []
+    model_ids = tuple(part.strip() for part in raw_parts if part.strip())
+    api_key_configured = bool(env.get(LOCAL_LLM_API_KEY_ENV, "").strip())
+    live_value = env.get(LIVE_SMOKE_ENV, "")
+    live_enabled = live_smoke_enabled(env)
+    present = bool(
+        base_url
+        or raw_model_ids.strip()
+        or api_key_configured
+        or live_value not in {"", "0"}
+    )
+
+    def result(*, valid: bool, detail: str, reason: str) -> LocalProviderConfiguration:
+        return LocalProviderConfiguration(
+            present=present,
+            valid=valid,
+            detail=detail,
+            reason=reason,
+            base_url=base_url,
+            model_ids=model_ids,
+            live_enabled=live_enabled,
+            api_key_configured=api_key_configured,
+        )
+
+    if not present:
+        return result(
+            valid=False,
+            detail="not_configured",
+            reason=f"{LOCAL_BASE_URL_ENV} is unset",
+        )
+    if not base_url:
+        return result(
+            valid=False,
+            detail="local_provider_base_url_missing",
+            reason=f"{LOCAL_BASE_URL_ENV} is unset",
+        )
+    if not local_base_url_is_allowed(base_url):
+        return result(
+            valid=False,
+            detail="local_provider_base_url_rejected",
+            reason=(
+                f"{LOCAL_BASE_URL_ENV} must be a loopback/local endpoint to honor "
+                "local_only retention"
+            ),
+        )
+    if raw_parts and any(not part.strip() for part in raw_parts):
+        return result(
+            valid=False,
+            detail="invalid_configured_local_provider_model_id",
+            reason=f"{LOCAL_MODEL_IDS_ENV} contains an empty model ID",
+        )
+    if require_model_ids and not model_ids:
+        return result(
+            valid=False,
+            detail="local_provider_model_ids_missing",
+            reason=f"{LOCAL_MODEL_IDS_ENV} is unset",
+        )
+    if len(model_ids) > MAX_LOCAL_PROVIDER_MODEL_IDS:
+        return result(
+            valid=False,
+            detail="too_many_configured_local_provider_models",
+            reason=(
+                f"{LOCAL_MODEL_IDS_ENV} must contain no more than "
+                f"{MAX_LOCAL_PROVIDER_MODEL_IDS} model IDs"
+            ),
+        )
+    if any(
+        len(model_id) > MAX_LOCAL_PROVIDER_MODEL_ID_CHARS
+        or any(ord(character) < 32 or ord(character) == 127 for character in model_id)
+        for model_id in model_ids
+    ):
+        return result(
+            valid=False,
+            detail="invalid_configured_local_provider_model_id",
+            reason=f"{LOCAL_MODEL_IDS_ENV} contains an invalid model ID",
+        )
+    if len(set(model_ids)) != len(model_ids):
+        return result(
+            valid=False,
+            detail="duplicate_configured_local_provider_model_id",
+            reason=f"{LOCAL_MODEL_IDS_ENV} contains duplicate model IDs",
+        )
+    if reject_mock_runtime and _is_mock_local_runtime(base_url, list(model_ids)):
+        return result(
+            valid=False,
+            detail="mock_local_provider_rejected",
+            reason="mock local provider configuration is not allowed for live calls",
+        )
+    if require_live_gate and not live_enabled:
+        return result(
+            valid=False,
+            detail="local_provider_live_smoke_gate_disabled",
+            reason=f"{LIVE_SMOKE_ENV}=1 is required for local provider calls",
+        )
+    return result(valid=True, detail="configured", reason="configured")
 
 
 def gpu_readiness_probe(
@@ -106,6 +277,7 @@ def gpu_readiness_probe(
     return {
         "probe": "nvidia-smi",
         "command": " ".join(command),
+        "attempted": True,
         "available": bool(gpus),
         "gpu_count": len(gpus),
         "gpus": gpus,
@@ -113,21 +285,32 @@ def gpu_readiness_probe(
     }
 
 
+def _gpu_probe_not_run(reason: str) -> dict[str, Any]:
+    return {
+        "probe": "nvidia-smi",
+        "command": "",
+        "attempted": False,
+        "available": False,
+        "gpu_count": 0,
+        "gpus": [],
+        "error": reason,
+    }
+
+
 def local_runtime_readiness(
     *,
     provider_id: str = "local_openai_compat",
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
     runner: Callable[[list[str], int], Any] | None = None,
 ) -> dict[str, Any]:
     """Report whether a local provider can support approved GPU smoke evidence."""
 
     if env is None:
         env = os.environ
-    status = _provider_config_status(provider_id, env)
-    gpu = gpu_readiness_probe(runner=runner)
-    profiles = gpu_profile_readiness(gpu)
     evidence_refs = _runtime_evidence_refs(env)
     if provider_id != "local_openai_compat":
+        status = _provider_config_status(provider_id, env)
+        gpu = _gpu_probe_not_run("provider configuration is unsupported")
         return {
             "provider_id": provider_id,
             "runtime_kind": "unsupported",
@@ -139,26 +322,36 @@ def local_runtime_readiness(
             "model_count": int(status.get("model_count", 0) or 0),
             "model_ids": [],
             "gpu_readiness": gpu,
-            "gpu_profiles": profiles,
+            "gpu_profiles": gpu_profile_readiness(gpu),
             "evidence_refs": evidence_refs,
         }
 
-    base_url = env.get(LOCAL_BASE_URL_ENV, "").strip()
-    model_ids = split_model_ids(env.get(LOCAL_MODEL_IDS_ENV))
+    configuration = validate_local_provider_configuration(
+        env,
+        require_model_ids=True,
+        require_live_gate=True,
+        reject_mock_runtime=True,
+    )
+    base_url = configuration.base_url
+    model_ids = list(configuration.model_ids)
     mock_runtime = _is_mock_local_runtime(base_url, model_ids)
     blockers: list[str] = []
-    if not status["configured"]:
-        blockers.append(str(status["reason"]))
-    if not gpu["available"] or int(gpu["gpu_count"]) < 1:
-        blockers.append("no NVIDIA GPU detected by nvidia-smi")
+    if not configuration.valid:
+        blockers.append(configuration.reason)
     if mock_runtime:
         blockers.append("mock local OpenAI-compatible endpoint is not approved runtime smoke evidence")
+    if blockers:
+        gpu = _gpu_probe_not_run("provider configuration was rejected before GPU probing")
+    else:
+        gpu = gpu_readiness_probe(runner=runner)
+        if not gpu["available"] or int(gpu["gpu_count"]) < 1:
+            blockers.append("no NVIDIA GPU detected by nvidia-smi")
 
     return {
         "provider_id": provider_id,
         "runtime_kind": "local_openai_compatible_gpu",
-        "configured": bool(status["configured"]),
-        "live_smoke_gate": live_smoke_enabled(env),
+        "configured": configuration.present,
+        "live_smoke_gate": configuration.live_enabled,
         "ready": not blockers,
         "reason": "ready" if not blockers else "; ".join(blockers),
         "mock_runtime": mock_runtime,
@@ -166,13 +359,13 @@ def local_runtime_readiness(
         "model_ids": model_ids,
         "base_url_configured": bool(base_url),
         "gpu_readiness": gpu,
-        "gpu_profiles": profiles,
+        "gpu_profiles": gpu_profile_readiness(gpu),
         "evidence_refs": evidence_refs,
     }
 
 
 def gpu_profile_readiness(gpu_readiness: dict[str, Any]) -> dict[str, Any]:
-    """Map probed GPU facts to single-card readiness and operator guidance profiles."""
+    """Map probed GPU facts to single-card readiness and operator handoff profiles."""
 
     gpus = [
         gpu
@@ -200,7 +393,7 @@ def gpu_profile_readiness(gpu_readiness: dict[str, Any]) -> dict[str, Any]:
             "status": "requires_cluster_operator_evidence",
             "required_gpu_count": required_count,
             "observed_local_gpu_count": available_count,
-            "evidence_owner": "Platform / Kubernetes / GitOps",
+            "evidence_owner": "Agent 1 Platform / Kubernetes / GitOps",
             "expected_evidence": "Helm GPU profile, KEDA scaling, GPU operator, and scheduled worker pod evidence",
         }
         for profile, required_count in OPERATOR_GPU_PROFILES.items()
@@ -211,26 +404,31 @@ def gpu_profile_readiness(gpu_readiness: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def local_provider_config_status(env: dict[str, str] | None = None) -> dict[str, Any]:
-    if env is None:
-        env = os.environ
-    base_url = env.get(LOCAL_BASE_URL_ENV, "").strip()
-    models = split_model_ids(env.get(LOCAL_MODEL_IDS_ENV))
-    if not base_url:
-        return {"configured": False, "reason": f"{LOCAL_BASE_URL_ENV} is unset"}
-    if not models:
-        return {"configured": False, "reason": f"{LOCAL_MODEL_IDS_ENV} is unset"}
-    api_key_set = bool(env.get(LOCAL_LLM_API_KEY_ENV, "").strip())
+def local_provider_config_status(env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    configuration = validate_local_provider_configuration(
+        env,
+        require_model_ids=True,
+        require_live_gate=False,
+        reject_mock_runtime=True,
+    )
+    if not configuration.valid:
+        return {
+            "configured": False,
+            "configuration_present": configuration.present,
+            "reason": configuration.reason,
+            "detail": configuration.detail,
+        }
     return {
         "configured": True,
         "reason": "configured",
-        "model_count": len(models),
-        "api_key_configured": api_key_set,
+        "detail": configuration.detail,
+        "model_count": len(configuration.model_ids),
+        "api_key_configured": configuration.api_key_configured,
     }
 
 
 def openrouter_provider_config_status(
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     if env is None:
         env = os.environ
@@ -244,7 +442,7 @@ def openrouter_provider_config_status(
     }
 
 
-def gemini_provider_config_status(env: dict[str, str] | None = None) -> dict[str, Any]:
+def gemini_provider_config_status(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     if env is None:
         env = os.environ
     if not _google_api_key(env):
@@ -347,8 +545,13 @@ def translate_with_openai_compatible_chat(
     target_language: str,
     api_key: str | None = None,
     max_tokens: int = DEFAULT_MAX_TOKENS,
+    max_input_chars: int = DEFAULT_MAX_INPUT_CHARS,
     client: Any | None = None,
 ) -> str:
+    if len(text) > max_input_chars:
+        raise ValueError(
+            f"input span exceeds {max_input_chars} chars ({len(text)})"
+        )
     headers: dict[str, str] = {}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
@@ -374,8 +577,13 @@ def translate_with_gemini(
     target_language: str,
     api_key: str,
     max_tokens: int = DEFAULT_MAX_TOKENS,
+    max_input_chars: int = DEFAULT_MAX_INPUT_CHARS,
     client: Any | None = None,
 ) -> str:
+    if len(text) > max_input_chars:
+        raise ValueError(
+            f"input span exceeds {max_input_chars} chars ({len(text)})"
+        )
     normalized_model_id = model_id.removeprefix("models/")
     prompt = (
         f"Translate from {source_language} to {target_language}. "
@@ -401,7 +609,7 @@ def smoke_provider(
     text: str = DEFAULT_SMOKE_TEXT,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     client: Any | None = None,
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     if env is None:
         env = os.environ
@@ -453,7 +661,7 @@ def smoke_provider(
             success=True,
             model_id=model_id,
             latency_ms=latency_ms,
-            quality_score=float(quality["score"]),
+            quality_score=float(cast(float, quality["score"])),
         ).to_dict()
     except (JsonHttpError, RuntimeError, KeyError, ValueError) as exc:
         return ProviderSmokeResult(
@@ -474,18 +682,36 @@ def rank_local_models(
     max_tokens: int = DEFAULT_MAX_TOKENS,
     max_models: int = 4,
     client: Any | None = None,
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     if env is None:
         env = os.environ
-    base_url = env.get(LOCAL_BASE_URL_ENV, "").strip()
-    configured_models = split_model_ids(env.get(LOCAL_MODEL_IDS_ENV))
-    if not base_url:
-        return []
-    model_ids = configured_models or discover_local_openai_models(
-        base_url,
-        client=client,
+    configuration = validate_local_provider_configuration(
+        env,
+        require_model_ids=False,
+        require_live_gate=True,
+        reject_mock_runtime=True,
     )
+    if not configuration.valid:
+        return []
+    model_ids = list(configuration.model_ids)
+    if not model_ids:
+        model_ids = discover_local_openai_models(
+            configuration.base_url,
+            client=client,
+            api_key=env.get(LOCAL_LLM_API_KEY_ENV, "").strip() or None,
+        )
+        discovered_env = dict(env)
+        discovered_env[LOCAL_MODEL_IDS_ENV] = ",".join(model_ids)
+        configuration = validate_local_provider_configuration(
+            discovered_env,
+            require_model_ids=True,
+            require_live_gate=True,
+            reject_mock_runtime=True,
+        )
+        if not configuration.valid:
+            return []
+        model_ids = list(configuration.model_ids)
     results: list[dict[str, Any]] = []
     for model_id in model_ids[:max_models]:
         smoke_env = dict(env)
@@ -512,7 +738,7 @@ def rank_local_models(
 
 def discover_env_variable_names(
     *,
-    root: str | Path = ".",
+    root: str | Path = "D:/GITHUB",
 ) -> list[dict[str, Any]]:
     target_names = {
         LIVE_SMOKE_ENV,
@@ -533,13 +759,33 @@ def discover_env_variable_names(
     root_path = Path(root)
     candidates = list(root_path.glob(".env*")) + list(root_path.glob("*/.env*"))
     out: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    root_resolved = root_path.resolve()
     for path in sorted(candidates):
+        # Refuse symlinks so nested escapes cannot open files outside root.
+        if path.is_symlink():
+            skipped.append({"skipped_path": str(path), "error": "symlink_refused"})
+            continue
         if not path.is_file():
+            continue
+        try:
+            resolved = path.resolve()
+            if not resolved.is_relative_to(root_resolved):
+                skipped.append(
+                    {"skipped_path": str(path), "error": "path_escapes_root"}
+                )
+                continue
+        except OSError as exc:
+            skipped.append({"skipped_path": str(path), "error": str(exc)})
             continue
         names: set[str] = set()
         try:
             lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
-        except OSError:
+        except OSError as exc:
+            # Record (path-only, no file contents) rather than silently dropping
+            # an unreadable .env: a configured-but-unreadable file should not
+            # masquerade as contributing no variables.
+            skipped.append({"skipped_path": str(path), "error": str(exc)})
             continue
         for line in lines:
             stripped = line.strip()
@@ -550,10 +796,10 @@ def discover_env_variable_names(
                 names.add(name)
         if names:
             out.append({"path": str(path), "variables": sorted(names)})
-    return out
+    return out + skipped
 
 
-def _provider_config_status(provider_id: str, env: dict[str, str]) -> dict[str, Any]:
+def _provider_config_status(provider_id: str, env: Mapping[str, str]) -> dict[str, Any]:
     if provider_id == "local_openai_compat":
         return local_provider_config_status(env)
     if provider_id == "openrouter_llm":
@@ -563,7 +809,7 @@ def _provider_config_status(provider_id: str, env: dict[str, str]) -> dict[str, 
     return {"configured": False, "reason": f"unknown live provider: {provider_id}"}
 
 
-def _runtime_evidence_refs(env: dict[str, str]) -> dict[str, Any]:
+def _runtime_evidence_refs(env: Mapping[str, str]) -> dict[str, Any]:
     ct2_model_dir = env.get(TRANSLATION_CT2_MODEL_DIR_ENV, "").strip()
     gpu_model_provenance = env.get(
         TRANSLATION_GPU_MODEL_PROVENANCE_EVIDENCE_ENV,
@@ -585,16 +831,20 @@ def _translate_for_provider(
     text: str,
     max_tokens: int,
     client: Any | None,
-    env: dict[str, str],
+    env: Mapping[str, str],
 ) -> tuple[str, str]:
     if provider_id == "local_openai_compat":
-        base_url = env[LOCAL_BASE_URL_ENV].strip()
-        models = split_model_ids(env.get(LOCAL_MODEL_IDS_ENV))
+        configuration = validate_local_provider_configuration(
+            env,
+            require_model_ids=True,
+            require_live_gate=True,
+            reject_mock_runtime=True,
+        )
+        if not configuration.valid:
+            raise RuntimeError(configuration.reason)
+        base_url = configuration.base_url
+        models = list(configuration.model_ids)
         api_key = env.get(LOCAL_LLM_API_KEY_ENV, "").strip() or None
-        if not models:
-            models = discover_local_openai_models(base_url, client=client, api_key=api_key)
-        if not models:
-            raise RuntimeError("no local OpenAI-compatible model discovered")
         model_id = models[0]
         return model_id, translate_with_openai_compatible_chat(
             base_url=base_url,
@@ -670,10 +920,30 @@ def _translation_messages(
     ]
 
 
+_BAD_FINISH_REASONS = {
+    "length",
+    "max_tokens",
+    "content_filter",
+    "safety",
+    "recitation",
+}
+
+
+def _check_finish_reason(reason: Any) -> None:
+    """Fail closed on non-normal completion reasons; treat missing/None/stop as OK."""
+
+    if not isinstance(reason, str):
+        return
+    if reason.casefold() in _BAD_FINISH_REASONS:
+        raise JsonHttpError(f"provider response truncated (finish_reason={reason})")
+
+
 def _extract_openai_chat_text(response: dict[str, Any]) -> str:
     choices = response.get("choices")
     if not isinstance(choices, list) or not choices:
         raise JsonHttpError("provider response missing choices")
+    if isinstance(choices[0], dict):
+        _check_finish_reason(choices[0].get("finish_reason"))
     message = choices[0].get("message") if isinstance(choices[0], dict) else None
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
@@ -685,6 +955,8 @@ def _extract_gemini_text(response: dict[str, Any]) -> str:
     candidates = response.get("candidates")
     if not isinstance(candidates, list) or not candidates:
         raise JsonHttpError("Gemini response missing candidates")
+    if isinstance(candidates[0], dict):
+        _check_finish_reason(candidates[0].get("finishReason"))
     content = candidates[0].get("content") if isinstance(candidates[0], dict) else None
     parts = content.get("parts") if isinstance(content, dict) else None
     if not isinstance(parts, list):
@@ -709,7 +981,7 @@ def _openrouter_headers(api_key: str) -> dict[str, str]:
     return headers
 
 
-def _google_api_key(env: dict[str, str]) -> str:
+def _google_api_key(env: Mapping[str, str]) -> str:
     for name in GOOGLE_API_KEY_ENVS:
         value = env.get(name, "").strip()
         if value:
@@ -740,6 +1012,7 @@ def _gpu_probe_unavailable(error: str, command: list[str]) -> dict[str, Any]:
     return {
         "probe": "nvidia-smi",
         "command": " ".join(command),
+        "attempted": True,
         "available": False,
         "gpu_count": 0,
         "gpus": [],

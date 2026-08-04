@@ -1,0 +1,12 @@
+# Synthetic .gitignore for R42 / verify_model_cache_recipe.py tests.
+# The validator's --repo-root walks up to find a .git dir; the tests
+# explicitly pass --repo-root pointing at this fixtures directory so
+# the .gitignore checked here is what gets read for cache-coverage.
+#
+# Patterns mirror the kinds of cache paths the positive / drift fixtures
+# declare under cache_path.
+
+models/
+out/synthetic-corpus/
+out/translation_models/
+*.bin

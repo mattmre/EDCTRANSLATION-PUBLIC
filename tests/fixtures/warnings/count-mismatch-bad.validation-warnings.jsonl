@@ -1,0 +1,1 @@
+{"warning_id":"VW-2026-05-13-005","source_tool":"python -W default -m pkg.cli check","raw_message":"DeprecationWarning: pkg.helper.legacy_fn() will be removed in 3.0","classification":"harmless","rationale":"legacy_fn is not called from any production path; confirmed by grep across src/.","observed_at_iso":"2026-05-13T14:32:20Z","harness":"scripts/smoke.sh"}

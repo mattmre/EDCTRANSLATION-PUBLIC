@@ -1,0 +1,42 @@
+{{- if and .Values.drain.enabled .Values.drain.podDisruptionBudget.enabled }}
+{{- if .Values.worker.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "edc-translation.fullname" . }}-pdb-worker
+  labels:
+    {{- include "edc-translation.componentLabels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  {{- if .Values.drain.podDisruptionBudget.minAvailable }}
+  minAvailable: {{ .Values.drain.podDisruptionBudget.minAvailable }}
+  {{- else if .Values.drain.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ .Values.drain.podDisruptionBudget.maxUnavailable }}
+  {{- else }}
+  minAvailable: 1
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "edc-translation.componentSelectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
+{{- end }}
+{{- if .Values.dataPlane.segmentWorker.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "edc-translation.fullname" . }}-pdb-segment
+  labels:
+    {{- include "edc-translation.componentLabels" (dict "root" . "component" "segment-worker") | nindent 4 }}
+spec:
+  {{- if .Values.drain.podDisruptionBudget.minAvailable }}
+  minAvailable: {{ .Values.drain.podDisruptionBudget.minAvailable }}
+  {{- else if .Values.drain.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ .Values.drain.podDisruptionBudget.maxUnavailable }}
+  {{- else }}
+  minAvailable: 1
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "edc-translation.componentSelectorLabels" (dict "root" . "component" "segment-worker") | nindent 6 }}
+{{- end }}
+{{- end }}

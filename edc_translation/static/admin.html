@@ -92,6 +92,12 @@
       button.secondary {
         background: #536179;
       }
+      button:disabled,
+      button[aria-disabled="true"] {
+        background: #9aa6b8;
+        cursor: not-allowed;
+        opacity: 0.72;
+      }
       .grid {
         display: grid;
         gap: 16px;
@@ -102,6 +108,13 @@
         border: 1px solid #d8dde6;
         border-radius: 6px;
         padding: 16px;
+      }
+      .notice {
+        border-color: #b45309;
+        background: #fff7ed;
+      }
+      .notice p {
+        margin: 0;
       }
       .wide {
         grid-column: 1 / -1;
@@ -141,6 +154,7 @@
       .file-list li {
         overflow-wrap: anywhere;
       }
+      .hint { margin: 0 0 8px; color: #465166; font-size: 13px; }
     </style>
   </head>
   <body>
@@ -148,8 +162,15 @@
       <h1>EDC_TRANSLATION</h1>
     </header>
     <main class="stack">
+      <section class="panel notice" id="productionCaveats" aria-label="Production caveats">
+        <h2>Production Caveats</h2>
+        <p>Local operator surface only. Use browser session auth with standalone_jwt; static auth remains bearer-only. Protected controls are fail-closed from session principal.scopes. Production BHS remains blocked until a durable audit browser is implemented and verified in a live environment.</p>
+        <button class="secondary" type="button" id="clearSession">Clear Session</button>
+      </section>
+      <p class="hint" id="rbacStatus" role="status" aria-live="polite">Loading session scopes. Protected controls are disabled until principal.scopes are available.</p>
+      <p class="hint" id="languageCatalogStatus" role="status" aria-live="polite">Loading language catalog. Language-dependent actions are disabled.</p>
       <section class="grid" aria-label="Translation workflows">
-        <form class="panel stack wide" id="batchFiles">
+        <form class="panel stack wide" id="batchFiles" aria-busy="false">
           <h2>Batch Text Files</h2>
           <div class="row">
             <label title="Folder or single text file to process. Folder jobs scan matching extensions and keep relative output paths.">Source Folder<input name="source_path" value="./examples/text-batch-input"></label>
@@ -169,8 +190,12 @@
             <label title="True keeps processing later files after a per-file error and records failures in the manifest. False stops the batch at the first error.">Continue On Error<select name="continue_on_error"><option value="true">true</option><option value="false">false</option></select></label>
           </div>
           <div class="row">
-            <button type="submit">Start</button>
-            <button class="secondary" type="button" data-action="refresh">Refresh</button>
+            <button type="submit" data-requires-language-catalog data-requires-scopes="models:read translation:submit translation:read" disabled aria-disabled="true">Start</button>
+            <button class="secondary" type="button" data-action="refresh" data-requires-scopes="translation:read" disabled aria-disabled="true">Refresh</button>
+          </div>
+          <label title="Batch job ID (tfjob_...) returned from Start. Use Attach to poll batch status — do not paste batch IDs into Job Lookup.">Batch Job ID<input name="batch_job_id" id="batchJobIdInput" placeholder="tfjob_..."></label>
+          <div class="row">
+            <button class="secondary" type="button" data-action="attach" data-requires-scopes="translation:read" disabled aria-disabled="true">Attach</button>
           </div>
           <div class="row">
             <section>
@@ -188,11 +213,11 @@
           </section>
           <section class="stack">
             <h2>Log File</h2>
-            <label title="Path used by Save Log. If blank, the service chooses a default log path in the batch output folder.">Save Path<input name="log_path" value="./out/text-batch-output/translation-batch.log"></label>
+            <label title="Path used by Save Log. If blank, the service chooses a default log path in the batch output folder.">Save Path<input name="log_path" value="" placeholder="blank = service chooses job output log"></label>
             <div class="row">
-              <button class="secondary" type="button" data-action="full-log">Full Log</button>
-              <button class="secondary" type="button" data-action="save-log">Save Log</button>
-              <button class="secondary" type="button" data-action="download-log">Download Log</button>
+              <button class="secondary" type="button" data-action="full-log" data-requires-scopes="translation:read" disabled aria-disabled="true">Full Log</button>
+              <button class="secondary" type="button" data-action="save-log" data-requires-scopes="translation:read" disabled aria-disabled="true">Save Log</button>
+              <button class="secondary" type="button" data-action="download-log" data-requires-scopes="translation:read" disabled aria-disabled="true">Download Log</button>
             </div>
           </section>
         </form>
@@ -207,16 +232,17 @@
           </div>
           <label title="Governed instruction set ID applied to eligible LLM/provider workflows. Blank submits without an instruction set override.">Instruction Set<input name="instruction_set_id" value="baseline-legal-neutral"></label>
           <label title="Comma-separated approved glossary IDs to apply when source/target and tenant policy match.">Glossary IDs<input name="glossary_ids" placeholder="comma separated"></label>
-          <button type="submit">Submit</button>
+          <button type="submit" data-requires-language-catalog data-requires-scopes="models:read translation:submit" disabled aria-disabled="true">Submit</button>
         </form>
 
         <form class="panel stack" id="jobLookup">
           <h2>Job Lookup</h2>
-          <label title="Translation job ID returned from a bundle, text, or batch submission.">Job ID<input name="job_id" placeholder="trjob_..."></label>
+          <p class="hint">Translation jobs only (<code>trjob_...</code>). For batch jobs use Batch Text Files → Attach.</p>
+          <label title="Translation job ID (trjob_...) from bundle or text submit. Batch/tfjob IDs are not valid here.">Job ID<input name="job_id" placeholder="trjob_..."></label>
           <div class="row">
-            <button type="submit">Status</button>
-            <button class="secondary" data-action="bundle" type="button">Bundle</button>
-            <button class="secondary" data-action="evidence" type="button">Evidence</button>
+            <button type="submit" data-requires-scopes="translation:read" disabled aria-disabled="true">Status</button>
+            <button class="secondary" data-action="bundle" type="button" data-requires-scopes="translation:read" disabled aria-disabled="true">Bundle</button>
+            <button class="secondary" data-action="evidence" type="button" data-requires-scopes="evidence:read" disabled aria-disabled="true">Evidence</button>
           </div>
         </form>
 
@@ -228,7 +254,7 @@
             <label title="Language tag for the source score input. Auto records an auto intent for the scoring payload.">Source<select name="source_language" data-language-role="source" data-default="auto"></select></label>
             <label title="Language tag for the translated score input. Defaults to English unless changed.">Target<select name="target_language" data-language-role="target" data-default="en"></select></label>
           </div>
-          <button type="submit">Score</button>
+          <button type="submit" data-requires-language-catalog data-requires-scopes="models:read translation:read" disabled aria-disabled="true">Score</button>
         </form>
 
         <form class="panel stack" id="glossary">
@@ -239,7 +265,7 @@
             <label title="Target language the glossary entries should enforce.">Target<select name="target_language" data-language-role="target" data-default="fr"></select></label>
           </div>
           <label title="JSON object mapping source terms to preferred target terms, for example {&quot;contract&quot;:&quot;contrat&quot;}.">Entries JSON<textarea name="entries">{"contract":"contrat"}</textarea></label>
-          <button type="submit">Save</button>
+          <button type="submit" data-requires-language-catalog data-requires-scopes="models:read" data-requires-any-scopes="translation:submit tenant:policy:write" disabled aria-disabled="true">Save</button>
         </form>
 
         <form class="panel stack" id="tenantPolicy">
@@ -247,8 +273,8 @@
           <label title="Tenant policy key. The standalone local default is used when no enterprise tenant is configured.">Tenant<input name="tenant_id" value="standalone"></label>
           <label title="JSON policy patch for provider permissions, glossary permissions, and governance settings.">Update JSON<textarea name="policy">{}</textarea></label>
           <div class="row">
-            <button type="submit">Update</button>
-            <button class="secondary" data-action="get" type="button">Get</button>
+            <button type="submit" data-requires-scopes="tenant:policy:write" disabled aria-disabled="true">Update</button>
+            <button class="secondary" data-action="get" type="button" data-requires-scopes="tenant:policy:read" disabled aria-disabled="true">Get</button>
           </div>
         </form>
 
@@ -257,8 +283,8 @@
           <label title="Local model bundle directory to validate. Production approval also requires provenance, SBOM, and supply-chain evidence.">Model directory<input name="model_dir" placeholder="./models/opus-en-fr"></label>
           <label title="Operator/model registry ID to associate with the validated model bundle.">Model ID<input name="model_id" placeholder="opus-en-fr"></label>
           <div class="row">
-            <button type="submit">Validate</button>
-            <button class="secondary" data-action="list" type="button">Status</button>
+            <button type="submit" data-requires-scopes="models:write" disabled aria-disabled="true">Validate</button>
+            <button class="secondary" data-action="list" type="button" data-requires-scopes="models:read" disabled aria-disabled="true">Status</button>
           </div>
         </form>
 
@@ -271,16 +297,47 @@
             <label title="Maximum generated tokens for live smoke. The UI caps this at 64 to keep provider calls tiny.">Max Tokens<input name="max_tokens" type="number" min="1" max="64" value="64"></label>
           </div>
           <label title="Tiny text used for the live provider smoke. Avoid sensitive or large content in smoke tests.">Text<textarea name="text">Translate this sentence.</textarea></label>
-          <button type="submit">Run</button>
+          <button type="submit" data-requires-language-catalog data-requires-scopes="models:read" disabled aria-disabled="true">Run</button>
         </form>
 
-        <form class="panel stack" id="diagnosticTools">
-          <h2>Diagnostics</h2>
-          <label title="Root scanned by env discovery. The current tool only reports top-level env file paths and variable names, never secret values.">Env Root<input name="root" value="."></label>
+        
+        <form class="panel stack" id="hardwareProfiles">
+          <h2>Hardware / Scale Tuning</h2>
+          <p class="hint">Recommend modular profiles for the machines this stack lands on, and inspect multi-machine scale policy knobs (min/max machines, scale-up threshold, idle scale-down).</p>
           <div class="row">
-            <button type="button" data-action="rank">Rank</button>
-            <button class="secondary" type="button" data-action="env">Env</button>
+            <label title="Deployment intent used by the recommender.">Intent
+              <select name="intent">
+                <option value="solo">solo</option>
+                <option value="farm" selected>farm</option>
+                <option value="farm-large">farm-large</option>
+                <option value="sidecar">sidecar</option>
+              </select>
+            </label>
+            <label title="Optional manual profile override id.">Override Profile
+              <input name="override_profile_id" placeholder="farm-small">
+            </label>
           </div>
+          <div class="row">
+            <button type="button" data-action="list" data-requires-scopes="models:read" disabled aria-disabled="true">List Profiles</button>
+            <button type="button" data-action="recommend" data-requires-scopes="models:read" disabled aria-disabled="true">Recommend</button>
+            <button type="button" data-action="scale-policy" data-requires-scopes="models:read" disabled aria-disabled="true">Scale Policy</button>
+          </div>
+        </form>
+
+        <form class="panel stack" id="evidenceTools">
+          <h2>Evidence</h2>
+          <label title="Root scanned by env discovery. The current tool only reports top-level env file paths and variable names, never secret values.">Env Root<input name="root" value="" placeholder="blank uses configured allowlisted roots"></label>
+          <div class="row">
+            <button type="button" data-action="bhs" data-requires-scopes="audit:read" disabled aria-disabled="true">BHS</button>
+            <button class="secondary" type="button" data-action="rank" data-requires-scopes="models:read" disabled aria-disabled="true">Rank</button>
+            <button class="secondary" type="button" data-action="env" data-requires-scopes="audit:read" disabled aria-disabled="true">Env</button>
+          </div>
+        </form>
+
+        <form class="panel stack" id="custodyValidate">
+          <h2>Custody Validate</h2>
+          <label title="TranslationBundle or custody JSON payload to validate locally before evidence review.">Custody JSON<textarea name="payload">{}</textarea></label>
+          <button type="submit" data-requires-scopes="evidence:read" disabled aria-disabled="true">Validate</button>
         </form>
 
         <form class="panel stack" id="reviewJob">
@@ -288,10 +345,13 @@
           <label title="Translation job ID whose review or certification decision should be recorded.">Job ID<input name="job_id" placeholder="trjob_..."></label>
           <div class="row">
             <label title="Review outcome to attach to the job evidence. Certified marks local review completion; needs_review and rejected keep it unresolved.">Decision<select name="decision"><option>certified</option><option>needs_review</option><option>rejected</option></select></label>
-            <label title="Reviewer identifier recorded with the decision for local custody/evidence tracking.">Reviewer<input name="reviewer" value="local-reviewer"></label>
+            <label title="Optional non-authoritative display label. Authoritative reviewer identity is the authenticated principal subject.">Display Name<input name="display_name" placeholder="optional label"></label>
           </div>
           <label title="Optional review notes saved with the certification/review decision.">Notes<textarea name="notes"></textarea></label>
-          <button type="submit">Record</button>
+          <div class="row">
+            <button type="submit" data-requires-scopes="reviews:write" disabled aria-disabled="true">Record</button>
+            <button class="secondary" data-action="list" type="button" data-requires-scopes="translation:read" disabled aria-disabled="true">List</button>
+          </div>
         </form>
       </section>
 
@@ -306,18 +366,235 @@
       const batchStatus = document.querySelector("#batchStatus");
       const batchLog = document.querySelector("#batchLog");
       const batchOutputFiles = document.querySelector("#batchOutputFiles");
+      const languageCatalogStatus = document.querySelector("#languageCatalogStatus");
+      const rbacStatus = document.querySelector("#rbacStatus");
       let activeBatchJobId = null;
       let batchTimer = null;
+      let batchPollController = null;
+      let batchAuxController = null;
+      let batchPollGeneration = 0;
+      let batchStartPending = false;
+      let tenantIntentGeneration = 0;
+      let tenantGetController = null;
+      let tenantPutPending = false;
       let languageCatalog = [];
       let languageByCode = new Map();
       let providerLanguageMatrices = {};
       let equivalentLanguageCodes = {};
+      let csrfTokenPromise = null;
+      /** null means scopes are unavailable/malformed → fail-closed. */
+      let principalScopes = null;
+      let languageCatalogReady = false;
       const show = (payload) => {
         result.textContent = JSON.stringify(payload, null, 2);
       };
+      const parseScopeList = (raw) => String(raw || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const controlScopeAllowed = (control) => {
+        const anyRaw = control.getAttribute("data-requires-any-scopes");
+        const allRaw = control.getAttribute("data-requires-scopes");
+        if (anyRaw === null && allRaw === null) {
+          return true;
+        }
+        if (!principalScopes) {
+          return false;
+        }
+        // Enforce both attributes when present: all-of AND one-of.
+        let allowed = true;
+        if (allRaw !== null) {
+          const scopes = parseScopeList(allRaw);
+          allowed = allowed && (scopes.length === 0 || scopes.every((scope) => principalScopes.has(scope)));
+        }
+        if (anyRaw !== null) {
+          const scopes = parseScopeList(anyRaw);
+          allowed = allowed && (scopes.length === 0 || scopes.some((scope) => principalScopes.has(scope)));
+        }
+        return allowed;
+      };
+      const isBatchActivationControl = (control) => {
+        if (!control.closest("#batchFiles")) {
+          return false;
+        }
+        const action = control.getAttribute("data-action");
+        if (action === "attach" || action === "refresh") {
+          return true;
+        }
+        return control.matches("button[type='submit']") && !action;
+      };
+      const isTenantPolicyControl = (control) => {
+        if (!control.closest("#tenantPolicy")) {
+          return false;
+        }
+        const action = control.getAttribute("data-action");
+        return action === "get" || (control.matches("button[type='submit']") && !action);
+      };
+      const applyProtectedControls = () => {
+        document.querySelectorAll("[data-requires-scopes], [data-requires-any-scopes]").forEach((control) => {
+          const scopeOk = controlScopeAllowed(control);
+          control.dataset.scopeAllowed = String(scopeOk);
+          const needsCatalog = control.hasAttribute("data-requires-language-catalog");
+          const catalogOk = !needsCatalog || languageCatalogReady;
+          let enabled = scopeOk && catalogOk;
+          // Single-flight Start: freeze Start/Attach/Refresh without bypassing RBAC/catalog gates.
+          if (enabled && batchStartPending && isBatchActivationControl(control)) {
+            enabled = false;
+          }
+          // Single-flight tenant PUT: freeze Get/Update while mutation is in flight.
+          if (enabled && tenantPutPending && isTenantPolicyControl(control)) {
+            enabled = false;
+          }
+          control.disabled = !enabled;
+          control.setAttribute("aria-disabled", String(!enabled));
+        });
+      };
+      const setBatchStartPending = (pending) => {
+        batchStartPending = pending;
+        const form = document.querySelector("#batchFiles");
+        if (form) {
+          form.setAttribute("aria-busy", pending ? "true" : "false");
+        }
+        applyProtectedControls();
+      };
+      const setTenantPutPending = (pending) => {
+        tenantPutPending = pending;
+        const form = document.querySelector("#tenantPolicy");
+        if (form) {
+          form.setAttribute("aria-busy", pending ? "true" : "false");
+          // Freeze editor fields for the in-flight PUT only; always restored in finally.
+          const tenantInput = form.elements.tenant_id;
+          const policyInput = form.elements.policy;
+          if (tenantInput) {
+            tenantInput.readOnly = pending;
+          }
+          if (policyInput) {
+            policyInput.readOnly = pending;
+          }
+        }
+        applyProtectedControls();
+      };
+      const setLanguageCatalogState = (ready, message) => {
+        languageCatalogReady = ready;
+        document.querySelectorAll("[data-requires-language-catalog]").forEach((control) => {
+          control.dataset.catalogPending = String(!ready);
+        });
+        languageCatalogStatus.textContent = message;
+        languageCatalogStatus.dataset.state = ready ? "ready" : "error";
+        applyProtectedControls();
+      };
+      const setRbacState = (ready, message) => {
+        rbacStatus.textContent = message;
+        rbacStatus.dataset.state = ready ? "ready" : "error";
+        applyProtectedControls();
+      };
+      const bootstrapSessionScopes = async () => {
+        try {
+          const response = await fetch("/api/v1/translation/session", {
+            credentials: "include",
+          });
+          if (!response.ok) {
+            throw new Error(`Session request failed (${response.status})`);
+          }
+          const payload = await response.json();
+          const scopes = payload?.principal?.scopes;
+          if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) {
+            throw new Error("Session principal.scopes missing or malformed");
+          }
+          principalScopes = new Set(scopes);
+          if (typeof payload.csrf_token === "string" && payload.csrf_token) {
+            csrfTokenPromise = Promise.resolve(payload.csrf_token);
+          }
+          setRbacState(
+            true,
+            `Session scopes loaded (${scopes.length}). Protected controls follow principal.scopes; unauthorized actions stay disabled.`,
+          );
+          return payload;
+        } catch (error) {
+          principalScopes = null;
+          setRbacState(
+            false,
+            "Session scopes unavailable or malformed. All protected controls are disabled (fail-closed).",
+          );
+          show({
+            error: {
+              code: "session_scopes_unavailable",
+              message: "Could not load principal.scopes. Protected controls remain disabled.",
+              detail: error instanceof Error ? error.message : "session bootstrap failed",
+            },
+          });
+          throw error;
+        }
+      };
+      const getCsrfToken = () => {
+        if (!csrfTokenPromise) {
+          csrfTokenPromise = fetch("/api/v1/translation/session", {
+            credentials: "include",
+          }).then(async (response) => {
+            if (!response.ok) {
+              throw new Error(`Session integrity request failed (${response.status})`);
+            }
+            const payload = await response.json();
+            if (!payload.csrf_token) {
+              throw new Error("Session integrity token is unavailable");
+            }
+            return payload.csrf_token;
+          });
+        }
+        return csrfTokenPromise;
+      };
+      /** Shared fetch with credentials + response.ok guard (FE002-A).
+       *  options.suppressGlobalError: skip shared #result rendering (polling). */
+      const apiFetch = async (url, options = {}) => {
+        const suppressGlobalError = Boolean(options.suppressGlobalError);
+        const fetchOptions = {...options};
+        delete fetchOptions.suppressGlobalError;
+        const method = String(fetchOptions.method || "GET").toUpperCase();
+        const headers = {...(fetchOptions.headers || {})};
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+          headers["X-EDC-CSRF-Token"] = await getCsrfToken();
+        }
+        const response = await fetch(url, {
+          credentials: "include",
+          ...fetchOptions,
+          headers,
+        });
+        const contentType = response.headers.get("content-type") || "";
+        let payload;
+        if (contentType.includes("application/json")) {
+          payload = await response.json();
+        } else {
+          payload = {text: await response.text()};
+        }
+        if (!response.ok) {
+          const err = {
+            error: {
+              code: "http_error",
+              status: response.status,
+              detail: payload.detail !== undefined ? payload.detail : payload,
+            },
+          };
+          if (!suppressGlobalError) {
+            show(err);
+          }
+          const failure = new Error(`HTTP ${response.status}`);
+          failure.payload = err;
+          throw failure;
+        }
+        return payload;
+      };
       const loadLanguages = async () => {
-        const response = await fetch("/api/v1/translation/languages");
-        const payload = await response.json();
+        if (!principalScopes || !principalScopes.has("models:read")) {
+          setLanguageCatalogState(
+            false,
+            "Language catalog not requested: principal lacks models:read. Language-dependent actions remain disabled.",
+          );
+          return;
+        }
+        const payload = await apiFetch("/api/v1/translation/languages");
+        if (!Array.isArray(payload.languages) || !payload.languages.length) {
+          throw new Error("Language catalog response did not contain any languages");
+        }
         languageCatalog = payload.languages;
         languageByCode = new Map(languageCatalog.map((language) => [language.code, language]));
         providerLanguageMatrices = payload.provider_language_matrices || {};
@@ -334,6 +611,10 @@
           }
           updateLanguageSelects(form);
         });
+        setLanguageCatalogState(
+          true,
+          "Language catalog loaded. Language-dependent actions follow catalog readiness and scopes.",
+        );
       };
       const fillLanguageSelect = (select, languages, preferredValue) => {
         const currentValue = select.value || preferredValue;
@@ -466,113 +747,436 @@
         );
       };
       const post = async (url, payload) => {
-        const response = await fetch(url, {
+        const body = await apiFetch(url, {
           method: "POST",
           headers: {"content-type": "application/json"},
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
         });
-        show(await response.json());
+        show(body);
+        return body;
       };
       const parseBoolean = (value) => value === "true";
       const parseCsv = (value) => value
         ? value.split(",").map((item) => item.trim()).filter(Boolean)
         : [];
+      const parseOperatorJson = (value, {field, label, requireObject = false}) => {
+        try {
+          const parsed = JSON.parse(String(value ?? ""));
+          if (requireObject && (!parsed || Array.isArray(parsed) || typeof parsed !== "object")) {
+            throw new TypeError(`${label} must be a JSON object`);
+          }
+          return {ok: true, value: parsed};
+        } catch (error) {
+          show({
+            error: {
+              code: "invalid_json",
+              field,
+              message: `${label} must contain valid${requireObject ? " object" : ""} JSON.`,
+              detail: error instanceof Error ? error.message : "JSON parsing failed",
+            },
+          });
+          return {ok: false, value: null};
+        }
+      };
+      const tenantPolicyEditableFields = new Set([
+        "default_provider_id",
+        "allow_nc_licensed",
+        "allowed_provider_families",
+        "blocked_provider_families",
+        "approved_instruction_set_ids",
+        "glossary_ids",
+        "cloud_residency_evidence_required",
+        "retention_policy",
+      ]);
+      const editableTenantPolicy = (policy) => Object.fromEntries(
+        Object.entries(policy || {}).filter(([key]) => tenantPolicyEditableFields.has(key)),
+      );
+      const validateTenantPolicy = (policy) => {
+        const unknownFields = Object.keys(policy).filter((key) => !tenantPolicyEditableFields.has(key));
+        if (unknownFields.length) {
+          show({
+            error: {
+              code: "tenant_policy_invalid",
+              field: "tenantPolicy.policy",
+              message: `Unsupported tenant policy fields: ${unknownFields.join(", ")}`,
+            },
+          });
+          return false;
+        }
+        const stringFields = ["default_provider_id", "retention_policy"];
+        const booleanFields = ["allow_nc_licensed", "cloud_residency_evidence_required"];
+        const listFields = [
+          "allowed_provider_families",
+          "blocked_provider_families",
+          "approved_instruction_set_ids",
+          "glossary_ids",
+        ];
+        const invalidField = stringFields.find((field) => field in policy && typeof policy[field] !== "string")
+          || booleanFields.find((field) => field in policy && typeof policy[field] !== "boolean")
+          || listFields.find((field) => field in policy && (
+            !Array.isArray(policy[field]) || policy[field].some((item) => typeof item !== "string")
+          ));
+        if (invalidField) {
+          show({
+            error: {
+              code: "tenant_policy_invalid",
+              field: `tenantPolicy.policy.${invalidField}`,
+              message: `Tenant policy field ${invalidField} has an invalid type.`,
+            },
+          });
+          return false;
+        }
+        return true;
+      };
       const escapeHtml = (value) => String(value)
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;");
-      const renderBatch = async (jobId) => {
-        const [statusResponse, logsResponse, outputsResponse] = await Promise.all([
-          fetch(`/api/v1/translation/files/batch/${jobId}`),
-          fetch(`/api/v1/translation/files/batch/${jobId}/logs`),
-          fetch(`/api/v1/translation/files/batch/${jobId}/outputs`)
-        ]);
-        const statusPayload = await statusResponse.json();
-        const logsPayload = await logsResponse.json();
-        const outputsPayload = await outputsResponse.json();
-        batchStatus.textContent = JSON.stringify(statusPayload, null, 2);
-        batchLog.textContent = logsPayload.logs
-          .map((entry) => `${entry.timestamp} ${entry.level.toUpperCase()} ${entry.message}${entry.file_path ? " :: " + entry.file_path : ""}${entry.output_path ? " -> " + entry.output_path : ""}`)
-          .join("\n");
-        batchOutputFiles.innerHTML = outputsPayload.files
-          .map((file) => `<li>${escapeHtml(file.status)}: ${escapeHtml(file.output_path || "")}${file.bundle_path ? "<br>" + escapeHtml(file.bundle_path) : ""}</li>`)
-          .join("");
-        show({job: statusPayload.job, outputs: outputsPayload});
-        if (statusPayload.job.terminal && batchTimer) {
-          clearInterval(batchTimer);
+      const isTrjobId = (jobId) => /^trjob_/i.test(String(jobId || "").trim());
+      const requireTrjobId = (jobId) => {
+        const trimmed = String(jobId || "").trim();
+        if (!trimmed) {
+          show({error: {code: "job_id_required", message: "Enter a translation job ID (trjob_...). Empty Status must not list all jobs."}});
+          return null;
+        }
+        if (!isTrjobId(trimmed)) {
+          show({error: {code: "trjob_only", message: "Job Lookup accepts trjob_... only. Use Batch Text Files → Attach for batch (tfjob) IDs."}});
+          return null;
+        }
+        return trimmed;
+      };
+      const isCurrentBatchPoll = (jobId, generation) => (
+        generation === batchPollGeneration && jobId === activeBatchJobId
+      );
+      const stopBatchPolling = () => {
+        if (batchTimer) {
+          clearTimeout(batchTimer);
           batchTimer = null;
+        }
+        if (batchPollController) {
+          batchPollController.abort();
+          batchPollController = null;
+        }
+      };
+      const stopBatchAuxiliary = () => {
+        if (batchAuxController) {
+          batchAuxController.abort();
+          batchAuxController = null;
+        }
+      };
+      const beginBatchGeneration = () => {
+        batchPollGeneration += 1;
+        stopBatchPolling();
+        stopBatchAuxiliary();
+        return batchPollGeneration;
+      };
+      /** Snapshot job + generation and own one AbortController for Full/Save/Download. */
+      const beginBatchAuxiliary = (jobId) => {
+        if (!jobId) {
+          show({error: {code: "no_batch_job", message: "Start or Attach a batch job first."}});
+          return null;
+        }
+        stopBatchAuxiliary();
+        const controller = new AbortController();
+        batchAuxController = controller;
+        return {jobId, generation: batchPollGeneration, controller};
+      };
+      const isCurrentBatchAuxiliary = (ownership) => (
+        ownership != null
+        && ownership.generation === batchPollGeneration
+        && ownership.jobId === activeBatchJobId
+        && batchAuxController === ownership.controller
+        && ownership.controller.signal.aborted === false
+      );
+      const clearBatchAuxiliary = (ownership) => {
+        if (ownership && batchAuxController === ownership.controller) {
+          batchAuxController = null;
+        }
+      };
+      /** User Start/Attach/Refresh may own shared #result; scheduled polls must not. */
+      const renderBatch = async (jobId, generation, {updateSharedResult = true} = {}) => {
+        if (!isCurrentBatchPoll(jobId, generation)) {
+          return {stale: true, terminal: false};
+        }
+        const controller = new AbortController();
+        batchPollController = controller;
+        try {
+          const payloads = await Promise.all([
+            apiFetch(`/api/v1/translation/files/batch/${jobId}`, {
+              signal: controller.signal,
+              suppressGlobalError: true,
+            }),
+            apiFetch(`/api/v1/translation/files/batch/${jobId}/logs`, {
+              signal: controller.signal,
+              suppressGlobalError: true,
+            }),
+            apiFetch(`/api/v1/translation/files/batch/${jobId}/outputs`, {
+              signal: controller.signal,
+              suppressGlobalError: true,
+            }),
+          ]);
+          if (!isCurrentBatchPoll(jobId, generation)) {
+            return {stale: true, terminal: false};
+          }
+          const [statusPayload, logsPayload, outputsPayload] = payloads;
+          batchStatus.textContent = JSON.stringify(statusPayload, null, 2);
+          batchLog.textContent = logsPayload.logs
+            .map((entry) => `${entry.timestamp} ${entry.level.toUpperCase()} ${entry.message}${entry.file_path ? " :: " + entry.file_path : ""}${entry.output_path ? " -> " + entry.output_path : ""}`)
+            .join("\n");
+          batchOutputFiles.innerHTML = outputsPayload.files
+            .map((file) => `<li>${escapeHtml(file.status)}: ${escapeHtml(file.output_path || "")}${file.bundle_path ? "<br>" + escapeHtml(file.bundle_path) : ""}</li>`)
+            .join("");
+          if (updateSharedResult) {
+            show({job: statusPayload.job, outputs: outputsPayload});
+          }
+          return {stale: false, terminal: statusPayload.job.terminal === true};
+        } catch (error) {
+          if (controller.signal.aborted === false) {
+            controller.abort();
+          }
+          if (error?.name === "AbortError" || !isCurrentBatchPoll(jobId, generation)) {
+            return {stale: true, terminal: false};
+          }
+          stopBatchPolling();
+          const errPayload = error?.payload || {
+            error: {
+              code: "batch_poll_failed",
+              message: error instanceof Error ? error.message : "Batch poll failed.",
+            },
+          };
+          if (updateSharedResult) {
+            show(errPayload);
+          } else {
+            batchStatus.textContent = JSON.stringify(errPayload, null, 2);
+          }
+          return {stale: false, terminal: true, failed: true};
+        } finally {
+          if (batchPollController === controller) {
+            batchPollController = null;
+          }
+        }
+      };
+      const scheduleBatchPoll = (jobId, generation) => {
+        if (!isCurrentBatchPoll(jobId, generation)) {
+          return;
+        }
+        batchTimer = setTimeout(async () => {
+          batchTimer = null;
+          // Follow-up polls update batch panels only — never clobber unrelated #result.
+          const state = await renderBatch(jobId, generation, {updateSharedResult: false});
+          if (!state.stale && !state.terminal && isCurrentBatchPoll(jobId, generation)) {
+            scheduleBatchPoll(jobId, generation);
+          }
+        }, 1000);
+      };
+      const activateBatch = async (jobId, generation = beginBatchGeneration()) => {
+        activeBatchJobId = jobId;
+        const state = await renderBatch(jobId, generation);
+        if (!state.stale && !state.terminal && isCurrentBatchPoll(jobId, generation)) {
+          scheduleBatchPoll(jobId, generation);
         }
       };
 
+      document.querySelector("#clearSession").addEventListener("click", async () => {
+        try {
+          const payload = await apiFetch("/api/v1/translation/session", {method: "DELETE"});
+          show(payload);
+          csrfTokenPromise = null;
+          window.location.assign("/admin/login");
+        } catch (_err) {
+          /* shown */
+        }
+      });
+
       document.querySelector("#batchFiles").addEventListener("submit", async (event) => {
         event.preventDefault();
+        // Single-flight: a slow Start must not create/discard a second job via re-submit.
+        if (batchStartPending) {
+          return;
+        }
+        setBatchStartPending(true);
+        const generation = beginBatchGeneration();
+        activeBatchJobId = null;
         const data = Object.fromEntries(new FormData(event.currentTarget));
+        delete data.batch_job_id;
+        delete data.log_path;
         data.file_extensions = parseCsv(data.file_extensions);
         data.recursive = parseBoolean(data.recursive);
         data.write_translation_bundles = parseBoolean(data.write_translation_bundles);
         data.continue_on_error = parseBoolean(data.continue_on_error);
-        const response = await fetch("/api/v1/translation/files/batch", {
-          method: "POST",
-          headers: {"content-type": "application/json"},
-          body: JSON.stringify(data)
-        });
-        const payload = await response.json();
-        show(payload);
-        activeBatchJobId = payload.job.job_id;
-        await renderBatch(activeBatchJobId);
-        if (batchTimer) {
-          clearInterval(batchTimer);
+        try {
+          const payload = await apiFetch("/api/v1/translation/files/batch", {
+            method: "POST",
+            headers: {"content-type": "application/json"},
+            body: JSON.stringify(data),
+          });
+          if (generation !== batchPollGeneration) {
+            return;
+          }
+          show(payload);
+          const jobId = payload.job.job_id;
+          const batchInput = document.querySelector("#batchJobIdInput");
+          if (batchInput) {
+            batchInput.value = jobId;
+          }
+          await activateBatch(jobId, generation);
+        } catch (_err) {
+          /* shown */
+        } finally {
+          setBatchStartPending(false);
         }
-        batchTimer = setInterval(() => renderBatch(activeBatchJobId), 1000);
       });
       document.querySelector("#batchFiles button[data-action='refresh']").addEventListener("click", () => {
-        if (activeBatchJobId) {
-          renderBatch(activeBatchJobId);
+        if (batchStartPending || !activeBatchJobId) {
+          return;
         }
+        activateBatch(activeBatchJobId);
       });
-      const getBatchLogText = async () => {
-        if (!activeBatchJobId) {
-          show({error: {code: "no_batch_job", message: "Start or refresh a batch job first."}});
-          return "";
+      document.querySelector("#batchFiles button[data-action='attach']").addEventListener("click", async () => {
+        if (batchStartPending) {
+          return;
         }
-        const response = await fetch(`/api/v1/translation/files/batch/${activeBatchJobId}/logs/text`);
+        // Retire prior poll/aux intent before validation so a blank Attach cannot
+        // leave an old timer/generation free to overwrite the blank-ID error.
+        const generation = beginBatchGeneration();
+        activeBatchJobId = null;
+        const form = document.querySelector("#batchFiles");
+        const batchId = String(new FormData(form).get("batch_job_id") || "").trim();
+        if (!batchId) {
+          show({error: {code: "batch_job_id_required", message: "Enter a batch job ID (tfjob_...) to Attach."}});
+          return;
+        }
+        await activateBatch(batchId, generation);
+      });
+      const getBatchLogText = async (ownership) => {
+        const jobId = ownership.jobId;
+        const response = await fetch(`/api/v1/translation/files/batch/${jobId}/logs/text`, {
+          credentials: "include",
+          signal: ownership.controller.signal,
+        });
+        if (!response.ok) {
+          const failure = new Error("Failed to load batch log text.");
+          failure.payload = {
+            error: {
+              code: "http_error",
+              status: response.status,
+              message: "Failed to load batch log text.",
+            },
+          };
+          throw failure;
+        }
         return response.text();
       };
       document.querySelector("#batchFiles button[data-action='full-log']").addEventListener("click", async () => {
-        const text = await getBatchLogText();
-        batchLog.textContent = text;
-        show({job_id: activeBatchJobId, log: text});
+        const ownership = beginBatchAuxiliary(activeBatchJobId);
+        if (!ownership) {
+          return;
+        }
+        const jobId = ownership.jobId;
+        try {
+          const text = await getBatchLogText(ownership);
+          if (!isCurrentBatchAuxiliary(ownership)) {
+            return;
+          }
+          batchLog.textContent = text;
+          show({job_id: jobId, log: text});
+        } catch (error) {
+          if (error?.name === "AbortError" || !isCurrentBatchAuxiliary(ownership)) {
+            return;
+          }
+          if (error?.payload) {
+            show(error.payload);
+          } else {
+            show({
+              error: {
+                code: "batch_log_failed",
+                message: error instanceof Error ? error.message : "Failed to load batch log text.",
+              },
+            });
+          }
+        } finally {
+          clearBatchAuxiliary(ownership);
+        }
       });
       document.querySelector("#batchFiles button[data-action='save-log']").addEventListener("click", async () => {
-        if (!activeBatchJobId) {
-          show({error: {code: "no_batch_job", message: "Start or refresh a batch job first."}});
+        const ownership = beginBatchAuxiliary(activeBatchJobId);
+        if (!ownership) {
           return;
         }
+        const jobId = ownership.jobId;
         const form = document.querySelector("#batchFiles");
-        const logPath = new FormData(form).get("log_path");
-        const response = await fetch(`/api/v1/translation/files/batch/${activeBatchJobId}/logs/save`, {
-          method: "POST",
-          headers: {"content-type": "application/json"},
-          body: JSON.stringify({log_path: logPath})
-        });
-        show(await response.json());
+        // FE-004: blank/whitespace Save Path → JSON null so the service picks the job default.
+        const rawLogPath = String(new FormData(form).get("log_path") || "").trim();
+        const logPath = rawLogPath ? rawLogPath : null;
+        try {
+          const payload = await apiFetch(`/api/v1/translation/files/batch/${jobId}/logs/save`, {
+            method: "POST",
+            headers: {"content-type": "application/json"},
+            body: JSON.stringify({log_path: logPath}),
+            signal: ownership.controller.signal,
+            suppressGlobalError: true,
+          });
+          if (!isCurrentBatchAuxiliary(ownership)) {
+            return;
+          }
+          show(payload);
+        } catch (error) {
+          if (error?.name === "AbortError" || !isCurrentBatchAuxiliary(ownership)) {
+            return;
+          }
+          if (error?.payload) {
+            show(error.payload);
+          } else {
+            show({
+              error: {
+                code: "save_log_failed",
+                message: error instanceof Error ? error.message : "Save log failed.",
+              },
+            });
+          }
+        } finally {
+          clearBatchAuxiliary(ownership);
+        }
       });
       document.querySelector("#batchFiles button[data-action='download-log']").addEventListener("click", async () => {
-        const text = await getBatchLogText();
-        if (!text) {
+        const ownership = beginBatchAuxiliary(activeBatchJobId);
+        if (!ownership) {
           return;
         }
-        const blob = new Blob([text], {type: "text/plain;charset=utf-8"});
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${activeBatchJobId}.log`;
-        link.click();
-        URL.revokeObjectURL(url);
+        const jobId = ownership.jobId;
+        try {
+          const text = await getBatchLogText(ownership);
+          if (!isCurrentBatchAuxiliary(ownership) || !text) {
+            return;
+          }
+          const blob = new Blob([text], {type: "text/plain;charset=utf-8"});
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `${jobId}.log`;
+          link.click();
+          URL.revokeObjectURL(url);
+        } catch (error) {
+          if (error?.name === "AbortError" || !isCurrentBatchAuxiliary(ownership)) {
+            return;
+          }
+          if (error?.payload) {
+            show(error.payload);
+          } else {
+            show({
+              error: {
+                code: "batch_log_failed",
+                message: error instanceof Error ? error.message : "Failed to load batch log text.",
+              },
+            });
+          }
+        } finally {
+          clearBatchAuxiliary(ownership);
+        }
       });
 
-      document.querySelector("#submitText").addEventListener("submit", (event) => {
+      document.querySelector("#submitText").addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
         if (!data.instruction_set_id) {
@@ -581,97 +1185,379 @@
         data.glossary_ids = data.glossary_ids
           ? data.glossary_ids.split(",").map((item) => item.trim()).filter(Boolean)
           : [];
-        post("/api/v1/translation/jobs/text", data);
+        try {
+          await post("/api/v1/translation/jobs/text", data);
+        } catch (_err) {
+          /* shown */
+        }
       });
 
       document.querySelector("#jobLookup").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const jobId = new FormData(event.currentTarget).get("job_id");
-        const response = await fetch(`/api/v1/translation/jobs/${jobId}`);
-        show(await response.json());
+        const jobId = requireTrjobId(new FormData(event.currentTarget).get("job_id"));
+        if (!jobId) {
+          return;
+        }
+        try {
+          show(await apiFetch(`/api/v1/translation/jobs/${jobId}`));
+        } catch (_err) {
+          /* shown */
+        }
       });
       document.querySelectorAll("#jobLookup button[data-action]").forEach((button) => {
         button.addEventListener("click", async () => {
           const form = document.querySelector("#jobLookup");
-          const jobId = new FormData(form).get("job_id");
+          const jobId = requireTrjobId(new FormData(form).get("job_id"));
+          if (!jobId) {
+            return;
+          }
           const suffix = button.dataset.action === "bundle" ? "bundle" : "evidence";
-          const response = await fetch(`/api/v1/translation/jobs/${jobId}/${suffix}`);
-          show(await response.json());
+          try {
+            show(await apiFetch(`/api/v1/translation/jobs/${jobId}/${suffix}`));
+          } catch (_err) {
+            /* shown */
+          }
         });
       });
 
-      document.querySelector("#scorePair").addEventListener("submit", (event) => {
+      document.querySelector("#scorePair").addEventListener("submit", async (event) => {
         event.preventDefault();
-        post("/api/v1/translation/score-pair", Object.fromEntries(new FormData(event.currentTarget)));
+        try {
+          await post("/api/v1/translation/score-pair", Object.fromEntries(new FormData(event.currentTarget)));
+        } catch (_err) {
+          /* shown */
+        }
       });
 
-      document.querySelector("#glossary").addEventListener("submit", (event) => {
+      document.querySelector("#glossary").addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
-        data.entries = JSON.parse(data.entries);
-        data.approved = true;
-        post("/api/v1/translation/glossaries", data);
+        const entries = parseOperatorJson(data.entries, {
+          field: "glossary.entries",
+          label: "Glossary entries",
+          requireObject: true,
+        });
+        if (!entries.ok) {
+          return;
+        }
+        data.entries = entries.value;
+        data.approved = false;
+        try {
+          await post("/api/v1/translation/glossaries", data);
+        } catch (_err) {
+          /* shown */
+        }
       });
 
+      const beginTenantIntent = () => {
+        tenantIntentGeneration += 1;
+        if (tenantGetController) {
+          tenantGetController.abort();
+          tenantGetController = null;
+        }
+        return tenantIntentGeneration;
+      };
+      const isCurrentTenantIntent = (tenantId, generation) => {
+        const form = document.querySelector("#tenantPolicy");
+        const currentTenant = String(form?.elements?.tenant_id?.value || "");
+        return generation === tenantIntentGeneration && String(tenantId || "") === currentTenant;
+      };
+      const tenantPolicyForm = document.querySelector("#tenantPolicy");
+      if (tenantPolicyForm) {
+        tenantPolicyForm.setAttribute("aria-busy", "false");
+        // Operator edits retire in-flight GET ownership so delayed responses cannot clobber the form.
+        ["tenant_id", "policy"].forEach((name) => {
+          const field = tenantPolicyForm.elements[name];
+          if (!field) {
+            return;
+          }
+          field.addEventListener("input", () => {
+            beginTenantIntent();
+          });
+        });
+      }
       document.querySelector("#tenantPolicy").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const data = Object.fromEntries(new FormData(event.currentTarget));
-        const response = await fetch(`/api/v1/translation/tenant-policy/${data.tenant_id}`, {
-          method: "PUT",
-          headers: {"content-type": "application/json"},
-          body: data.policy
+        // Synchronous single-flight: a slow PUT must not start a second mutation.
+        if (tenantPutPending) {
+          return;
+        }
+        // Own a new intent before validation; also aborts any in-flight GET.
+        // Abort only drops the client wait — it does not cancel a server mutation.
+        const generation = beginTenantIntent();
+        const form = event.currentTarget;
+        const data = Object.fromEntries(new FormData(form));
+        const tenantId = String(data.tenant_id || "");
+        const policy = parseOperatorJson(data.policy, {
+          field: "tenantPolicy.policy",
+          label: "Tenant policy update",
+          requireObject: true,
         });
-        show(await response.json());
+        if (!policy.ok || !validateTenantPolicy(policy.value)) {
+          return;
+        }
+        // Snapshot body at submit time; freeze editor while pending.
+        const body = JSON.stringify(policy.value);
+        setTenantPutPending(true);
+        try {
+          const payload = await apiFetch(`/api/v1/translation/tenant-policy/${tenantId}`, {
+            method: "PUT",
+            headers: {"content-type": "application/json"},
+            body,
+            suppressGlobalError: true,
+          });
+          if (!isCurrentTenantIntent(tenantId, generation)) {
+            return;
+          }
+          show(payload);
+        } catch (error) {
+          if (error?.name === "AbortError" || !isCurrentTenantIntent(tenantId, generation)) {
+            return;
+          }
+          if (error?.payload) {
+            show(error.payload);
+          } else {
+            show({
+              error: {
+                code: "tenant_policy_put_failed",
+                message: error instanceof Error ? error.message : "Tenant policy update failed.",
+              },
+            });
+          }
+        } finally {
+          setTenantPutPending(false);
+        }
       });
-      document.querySelector("#tenantPolicy button[data-action]").addEventListener("click", async () => {
+      document.querySelector("#tenantPolicy button[data-action='get']").addEventListener("click", async () => {
+        if (tenantPutPending) {
+          return;
+        }
         const form = document.querySelector("#tenantPolicy");
-        const tenantId = new FormData(form).get("tenant_id");
-        const response = await fetch(`/api/v1/translation/tenant-policy/${tenantId}`);
-        show(await response.json());
+        const tenantId = String(new FormData(form).get("tenant_id") || "");
+        const generation = beginTenantIntent();
+        const controller = new AbortController();
+        tenantGetController = controller;
+        try {
+          const payload = await apiFetch(`/api/v1/translation/tenant-policy/${tenantId}`, {
+            signal: controller.signal,
+            suppressGlobalError: true,
+          });
+          if (!isCurrentTenantIntent(tenantId, generation)) {
+            return;
+          }
+          const policy = payload.tenant_policy;
+          if (!policy || Array.isArray(policy) || typeof policy !== "object") {
+            show({
+              error: {
+                code: "tenant_policy_response_invalid",
+                message: "Tenant policy response did not contain an editable policy object.",
+              },
+            });
+            return;
+          }
+          form.elements.policy.value = JSON.stringify(editableTenantPolicy(policy), null, 2);
+          show(payload);
+        } catch (error) {
+          if (error?.name === "AbortError" || !isCurrentTenantIntent(tenantId, generation)) {
+            return;
+          }
+          if (error?.payload) {
+            show(error.payload);
+          } else {
+            show({
+              error: {
+                code: "tenant_policy_get_failed",
+                message: error instanceof Error ? error.message : "Tenant policy get failed.",
+              },
+            });
+          }
+        } finally {
+          if (tenantGetController === controller) {
+            tenantGetController = null;
+          }
+        }
       });
 
-      document.querySelector("#modelValidate").addEventListener("submit", (event) => {
+      document.querySelector("#modelValidate").addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
         data.enforce_supply_chain = true;
-        post("/api/v1/translation/models/validate", data);
+        try {
+          await post("/api/v1/translation/models/validate", data);
+        } catch (_err) {
+          /* shown */
+        }
       });
       document.querySelector("#modelValidate button[data-action]").addEventListener("click", async () => {
-        const response = await fetch("/api/v1/translation/models");
-        show(await response.json());
+        try {
+          show(await apiFetch("/api/v1/translation/models"));
+        } catch (_err) {
+          /* shown */
+        }
       });
 
-      document.querySelector("#liveSmoke").addEventListener("submit", (event) => {
-        event.preventDefault();
-        const data = Object.fromEntries(new FormData(event.currentTarget));
-        data.max_tokens = Number(data.max_tokens);
-        post("/api/v1/translation/live-smoke", data);
-      });
-
-      document.querySelectorAll("#diagnosticTools button[data-action]").forEach((button) => {
+      
+      document.querySelectorAll("#hardwareProfiles button[data-action]").forEach((button) => {
         button.addEventListener("click", async () => {
-          const form = document.querySelector("#diagnosticTools");
-          const root = new FormData(form).get("root");
-          let url = "/api/v1/translation/local-model-ranking";
-          if (button.dataset.action === "rank") {
-            url = "/api/v1/translation/local-model-ranking";
+          const form = document.querySelector("#hardwareProfiles");
+          const data = Object.fromEntries(new FormData(form));
+          let url = "/api/v1/translation/hardware-profiles";
+          if (button.dataset.action === "recommend") {
+            const params = new URLSearchParams();
+            if (data.intent) params.set("intent", String(data.intent));
+            if (data.override_profile_id) {
+              params.set("override_profile_id", String(data.override_profile_id));
+            }
+            url = `/api/v1/translation/hardware-profiles/recommend?${params.toString()}`;
           }
-          if (button.dataset.action === "env") {
-            url = `/api/v1/translation/env-discovery?root=${encodeURIComponent(root)}`;
+          if (button.dataset.action === "scale-policy") {
+            url = "/api/v1/translation/scale-policy";
           }
-          const response = await fetch(url);
-          show(await response.json());
+          try {
+            show(await apiFetch(url));
+          } catch (_err) {
+            /* shown */
+          }
         });
       });
 
-      document.querySelector("#reviewJob").addEventListener("submit", (event) => {
+      document.querySelector("#liveSmoke").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(event.currentTarget));
+        data.max_tokens = Number(data.max_tokens);
+        try {
+          await post("/api/v1/translation/live-smoke", data);
+        } catch (_err) {
+          /* shown */
+        }
+      });
+
+      document.querySelectorAll("#evidenceTools button[data-action]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const form = document.querySelector("#evidenceTools");
+          const root = new FormData(form).get("root");
+          let url = "/api/v1/translation/bhs/evidence-status";
+          if (button.dataset.action === "rank") {
+            // FE010: Rank must use Live Smoke language pair, not bare API en/fr defaults.
+            const liveForm = document.querySelector("#liveSmoke");
+            const liveData = liveForm ? new FormData(liveForm) : new FormData();
+            const source = String(liveData.get("source_language") || "en");
+            const target = String(liveData.get("target_language") || "fr");
+            const text = String(liveData.get("text") || "Translate this sentence.");
+            const params = new URLSearchParams({
+              source_language: source,
+              target_language: target,
+              text,
+            });
+            url = `/api/v1/translation/local-model-ranking?${params.toString()}`;
+          }
+          if (button.dataset.action === "env") {
+            const envParams = new URLSearchParams();
+            if (root) {
+              envParams.set("root", String(root));
+            }
+            const qs = envParams.toString();
+            url = qs
+              ? `/api/v1/translation/env-discovery?${qs}`
+              : "/api/v1/translation/env-discovery";
+          }
+          try {
+            const payload = await apiFetch(url);
+            // FE005: surface unconfigured allowlist distinctly from zero files.
+            if (
+              button.dataset.action === "env"
+              && payload
+              && payload.configured === false
+            ) {
+              show({
+                ...payload,
+                guidance:
+                  "Set EDC_TRANSLATION_ENV_DISCOVERY_ROOTS to allowlisted directories before env discovery can list variable names.",
+              });
+              return;
+            }
+            show(payload);
+          } catch (_err) {
+            /* shown */
+          }
+        });
+      });
+
+      document.querySelector("#custodyValidate").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const payload = parseOperatorJson(new FormData(event.currentTarget).get("payload"), {
+          field: "custodyValidate.payload",
+          label: "Custody payload",
+          requireObject: true,
+        });
+        if (!payload.ok) {
+          return;
+        }
+        try {
+          await post("/api/v1/translation/custody/validate", payload.value);
+        } catch (_err) {
+          /* shown */
+        }
+      });
+
+      document.querySelector("#reviewJob").addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.currentTarget));
         const jobId = data.job_id;
         delete data.job_id;
-        post(`/api/v1/translation/jobs/${jobId}/reviews`, data);
+        if (!data.display_name) {
+          delete data.display_name;
+        }
+        try {
+          await post(`/api/v1/translation/jobs/${jobId}/reviews`, data);
+        } catch (_err) {
+          /* shown */
+        }
       });
-      loadLanguages();
+      document.querySelector("#reviewJob button[data-action='list']").addEventListener("click", async () => {
+        const form = document.querySelector("#reviewJob");
+        const jobId = new FormData(form).get("job_id");
+        const url = jobId
+          ? `/api/v1/translation/reviews?job_id=${encodeURIComponent(jobId)}`
+          : "/api/v1/translation/reviews";
+        try {
+          show(await apiFetch(url));
+        } catch (_err) {
+          /* shown */
+        }
+      });
+      applyProtectedControls();
+      bootstrapSessionScopes()
+        .then(() => {
+          if (!principalScopes || !principalScopes.has("models:read")) {
+            setLanguageCatalogState(
+              false,
+              "Language catalog not requested: principal lacks models:read. Language-dependent actions remain disabled.",
+            );
+            return null;
+          }
+          return loadLanguages().catch((error) => {
+            setLanguageCatalogState(
+              false,
+              "Language catalog unavailable. Language-dependent actions remain disabled.",
+            );
+            show({
+              error: {
+                code: "languages_load_failed",
+                message: "Could not load language catalog. Language-dependent actions remain disabled.",
+                detail: error instanceof Error ? error.message : "language catalog load failed",
+              },
+            });
+          });
+        })
+        .catch(() => {
+          if (!languageCatalogReady) {
+            setLanguageCatalogState(
+              false,
+              "Language catalog unavailable. Language-dependent actions remain disabled.",
+            );
+          }
+        });
     </script>
   </body>
 </html>

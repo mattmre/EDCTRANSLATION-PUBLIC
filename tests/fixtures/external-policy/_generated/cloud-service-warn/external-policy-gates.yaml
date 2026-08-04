@@ -1,0 +1,31 @@
+schema_version: "1"
+
+network:
+  egress_mode: denylist
+  allowlist_hosts: []
+  denylist_hosts:
+    - "*.example-paid-api.com"
+    - "*.invoice-tracker.example.com"
+  warn_on_new_host: true
+
+cost:
+  per_run_usd_cap: 5.00
+  paid_api_requires_approval: true
+  free_quota_warn_pct: 80
+
+license:
+  acceptlist_spdx:
+    - MIT
+    - Apache-2.0
+    - BSD-2-Clause
+    - BSD-3-Clause
+    - ISC
+  denylist_spdx:
+    - AGPL-3.0
+    - SSPL-1.0
+    - BUSL-1.1
+    - Commons-Clause
+  model_license_requires_approval: true
+  dataset_license_requires_approval: true
+
+exceptions: []

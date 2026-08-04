@@ -1,0 +1,10 @@
+schema_version: "1.0"
+lane_id: "lane-translation-engine-v2"
+active_goal: |
+  Ship phases 1-5 of the translation-engine plan with full BHS coverage.
+stop_conditions:
+  - kind: "worker_decided_done"
+    detail: "Worker session believes the goal has been satisfied -- not in the closed set; should be rejected."
+heartbeat_interval_seconds: 300
+next_action: |
+  Open PR for phase-2 pr_index=6 (translate_chunk_streaming).

@@ -1,0 +1,21 @@
+# SECRETS FIXTURE POLICY (rulebook v3.5 §6.6 / SECRETS-POLICY.md):
+# Every credential below is intentionally fake. Replacements drawn from the
+# documented allowlist. DO NOT replace with real secrets. The scanner's own
+# test fixtures use these EXACTLY so the scanner does not fail-closed on its
+# own evidence.
+#
+# This fixture exercises scanner exit code 0: there are NO credential
+# patterns at all. The git SHA below MUST NOT trip the high-entropy
+# heuristic (Tier B brief §9 step 4 explicitly tests this).
+
+[2026-05-13T14:32:00Z] harness scripts/smoke.sh ran
+  workdir: out/tier-b-rerun/
+  exit_code: 0
+  duration_ms: 412
+
+git_sha: 0123456789abcdef0123456789abcdef01234567
+operation: validate
+result: PASS
+records_processed: 7
+
+End of trace.

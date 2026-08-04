@@ -1,0 +1,19 @@
+{
+  "artifact_id": "tests/fixtures/embeddings/seed.bin",
+  "source_url": "https://github.com/mattmre/Brutal-Honesty-Kit/blob/main/tests/fixtures/embeddings/seed.bin",
+  "revision": "v1.0",
+  "hash_sha256": "a3b1c4d5e6f7081929384a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+  "cache_path": "tests/fixtures/embeddings/seed.bin",
+  "acquisition_command": "git lfs pull --include 'tests/fixtures/embeddings/seed.bin'",
+  "provenance_status": "fixture",
+  "license": null,
+  "operator_approval_ref": null,
+  "fixture_use": "tests/fixtures/embeddings/seed.bin -- input vector to test_classify_embeddings; covers the small-input regression branch in classifier.py:42",
+  "attempts": [
+    {
+      "route": "library_normal",
+      "outcome": "success",
+      "ts": "2026-05-14T08:00:00Z"
+    }
+  ]
+}

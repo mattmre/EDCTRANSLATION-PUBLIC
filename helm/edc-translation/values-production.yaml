@@ -4,12 +4,36 @@ platform:
 
 replicaCount: 3
 
+observability:
+  # Prometheus scrapes the dedicated pod/ClusterIP ports. The public API and
+  # Ingress services do not expose /metrics, and NetworkPolicy restricts the
+  # listener to the monitoring namespace below.
+  metricsEnabled: true
+  metricsPort: 9090
+  scrapeAnnotations: true
+  trustCorrelationHeader: false
+
 serviceAccount:
   create: true
 
 auth:
-  mode: jwt_ldap
+  # Deliberately not a runtime mode. ADR-0001 is still proposed, so a real
+  # production render must fail before selecting a provider implicitly.
+  mode: external_identity_required
   existingSecret: edc-translation-auth
+  browserTrustedOrigins: https://edc-translation.example.com
+  externalIdentity:
+    decisionStatus: pending
+    option: ""
+    decisionRecordRef: ""
+    decisionRecordSha256: ""
+    mappingRef: ""
+    mappingSha256: ""
+    dependencyLicenseApprovalRef: ""
+    dependencyLicenseApprovalSha256: ""
+    dependencyLicenseApprovalStatus: pending
+    dependencyLicenseApprovedBy: ""
+    dependencyLicenseApprovalAuthority: ""
 
 secretManager:
   enabled: true
@@ -29,6 +53,17 @@ worker:
   queueBackend: kafka
   resources: {}
 
+dataPlane:
+  outboxPublisher:
+    enabled: true
+    replicaCount: 2
+  resultConsumer:
+    enabled: true
+    replicaCount: 2
+  segmentWorker:
+    enabled: true
+    replicaCount: 2
+
 mcp:
   enabled: true
   runtimeHttpServerVerified: true
@@ -38,6 +73,13 @@ modelCache:
   enabled: true
   existingClaim: edc-translation-model-cache
   mountPath: /models
+
+modelTrust:
+  enabled: true
+  existingSecret: edc-translation-model-trust
+  manifestKey: model-trust.json
+  digestKey: model-trust.sha256
+  mountPath: /etc/edc-translation/model-trust
 
 gpuProfile:
   selected: gpu-1x24
@@ -61,6 +103,11 @@ translation:
     localCt2OpusModelDir: /models/opus-mt
     localCt2NllbModelDir: /models/nllb
     localCt2MadladModelDir: /models/madlad
+
+# Disabled pending operator approval of the runtime, exact model IDs, license,
+# provenance, and (if needed) the Secret containing its Bearer token.
+localLlm:
+  enabled: false
 
 networkPolicy:
   enabled: true
@@ -111,10 +158,20 @@ cnpg:
     instances: 3
   backups:
     enabled: true
+    method: volumeSnapshot
+    volumeSnapshot:
+      className: edc-translation-postgres-snapshots
+      walClassName: ""
     immediate: true
     immediateName: edc-translation-postgres-manual
     schedule: "0 0 3 * * *"
-    retentionPolicy: "30d"
+  restoreDrill:
+    enabled: false
+    clusterName: edc-translation-postgres-restore
+    backupName: ""
+    instances: 1
+    storage:
+      size: 200Gi
 
 strimzi:
   enabled: true
@@ -137,6 +194,6 @@ strimzi:
     translation-results:
       partitions: 24
       replicas: 3
-    translation-dead-letter:
+    translation-dlq:
       partitions: 6
       replicas: 3

@@ -1,0 +1,17 @@
+# ledger_cycle_10.yaml — pinned 11-row ledger used by R23/R24 fixtures.
+# Cycles 0..10 land roughly one per month over Jan–May 2026 so the TTL
+# fixtures can pick an opened_cycle ISO date that resolves to a known cycle.
+# Pinned via BHS_CYCLE_LEDGER override in pytest fixtures; never touched by
+# normal repo flows.
+
+- {cycle: 0,  merged_at: "2026-01-01T00:00:00Z", pr: "seed"}
+- {cycle: 1,  merged_at: "2026-01-15T00:00:00Z", pr: "branch:fixture-1"}
+- {cycle: 2,  merged_at: "2026-01-30T00:00:00Z", pr: "branch:fixture-2"}
+- {cycle: 3,  merged_at: "2026-02-15T00:00:00Z", pr: "branch:fixture-3"}
+- {cycle: 4,  merged_at: "2026-02-28T00:00:00Z", pr: "branch:fixture-4"}
+- {cycle: 5,  merged_at: "2026-03-15T00:00:00Z", pr: "branch:fixture-5"}
+- {cycle: 6,  merged_at: "2026-03-30T00:00:00Z", pr: "branch:fixture-6"}
+- {cycle: 7,  merged_at: "2026-04-10T00:00:00Z", pr: "branch:fixture-7"}
+- {cycle: 8,  merged_at: "2026-04-20T00:00:00Z", pr: "branch:fixture-8"}
+- {cycle: 9,  merged_at: "2026-05-01T00:00:00Z", pr: "branch:fixture-9"}
+- {cycle: 10, merged_at: "2026-05-10T00:00:00Z", pr: "branch:fixture-10"}

@@ -1,0 +1,1 @@
+{"type":"kind-cluster","name":"bhk-persisted","purpose":"left live across runs (planted-drift fixture)","create_cmd":"kind create cluster --name bhk-persisted","cleanup_cmd":"kind delete cluster --name bhk-persisted","cleanup_status":"left-behind","cleanup_safety":"destructive-to-harness","requires_operator_approval":"yes","observed_at_iso":"2026-05-13T14:32:00Z"}

@@ -1,0 +1,20 @@
+{
+  "platform_name": "codex",
+  "platform_version": "0.1.0",
+  "model_family": "gpt-5",
+  "capabilities": {
+    "shell_access": "available",
+    "filesystem_access": "available",
+    "network_access": "available",
+    "scm_access": "available",
+    "browser_automation": "unavailable",
+    "spawn_fresh_agent": "available",
+    "different_model_family": "available",
+    "schedule_long_haul": "available",
+    "approval_escalation": "available",
+    "artifact_persistence": "available"
+  },
+  "model_stack_present": false,
+  "degraded_mode": false,
+  "degraded_reason": null
+}

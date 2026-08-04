@@ -1,0 +1,36 @@
+{{- if .Values.footprint.enabled }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ include "edc-translation.fullname" . }}-footprint
+  labels:
+    {{- include "edc-translation.labels" . | nindent 4 }}
+    edc-translation.io/footprint-mode: {{ .Values.footprint.mode | quote }}
+spec:
+  hard:
+    requests.cpu: {{ .Values.footprint.maxCpu | quote }}
+    limits.cpu: {{ .Values.footprint.maxCpu | quote }}
+    requests.memory: {{ .Values.footprint.maxMemory | quote }}
+    limits.memory: {{ .Values.footprint.maxMemory | quote }}
+    pods: {{ .Values.footprint.maxPods | quote }}
+    {{- if .Values.footprint.maxGpu }}
+    requests.nvidia.com/gpu: {{ .Values.footprint.maxGpu | quote }}
+    limits.nvidia.com/gpu: {{ .Values.footprint.maxGpu | quote }}
+    {{- end }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: {{ include "edc-translation.fullname" . }}-defaults
+  labels:
+    {{- include "edc-translation.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi
+{{- end }}

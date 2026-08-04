@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from edc_translation.bhs_evidence import bhs_evidence_manifest, bhs_rubric_status
 from edc_translation.language_catalog import language_catalog_payload
 from edc_translation.service import (
-    release_readiness_status,
+    bhs_evidence_status,
     discover_env_contracts,
     get_evidence_bundle,
     get_text_file_batch_logs,
@@ -166,5 +167,11 @@ class TranslationClient:
     def discover_env(self, **kwargs: Any) -> list[dict[str, Any]]:
         return discover_env_contracts(**kwargs)
 
-    def release_readiness_status(self) -> dict[str, Any]:
-        return release_readiness_status()
+    def bhs_evidence_status(self) -> dict[str, Any]:
+        return bhs_evidence_status()
+
+    def bhs_rubric_status(self, **kwargs: Any) -> dict[str, Any]:
+        return bhs_rubric_status(**kwargs)
+
+    def bhs_evidence_manifest(self, **kwargs: Any) -> dict[str, Any]:
+        return bhs_evidence_manifest(**kwargs)

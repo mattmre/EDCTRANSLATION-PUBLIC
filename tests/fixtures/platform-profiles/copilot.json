@@ -1,0 +1,20 @@
+{
+  "platform_name": "copilot",
+  "platform_version": "copilot-chat-1.x",
+  "model_family": "gpt-5",
+  "capabilities": {
+    "shell_access": "unavailable",
+    "filesystem_access": "available",
+    "network_access": "unavailable",
+    "scm_access": "unavailable",
+    "browser_automation": "unavailable",
+    "spawn_fresh_agent": "unavailable",
+    "different_model_family": "unavailable",
+    "schedule_long_haul": "unavailable",
+    "approval_escalation": "unavailable",
+    "artifact_persistence": "unavailable"
+  },
+  "model_stack_present": false,
+  "degraded_mode": true,
+  "degraded_reason": "limited harness; no fresh-agent capability and shell/network/scm denied -- copilot inline runs in IDE-bound mode and cannot satisfy R40b's required-when-model-stack gate without operator escalation."
+}

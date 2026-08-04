@@ -1,0 +1,10 @@
+schema_version: "1.0"
+lane_id: "lane-translation-engine-v2"
+active_goal: |
+  Ship phases 1-5 of the translation-engine plan with full BHS coverage.
+stop_conditions:
+  - kind: "all_phases_complete"
+    detail: "Every phase listed in lane-plan.yaml has a phase_boundary event in lane-history.jsonl with aggregate_smoke_exit: 0."
+heartbeat_interval_seconds: 0
+next_action: |
+  Open PR for phase-2 pr_index=6 (translate_chunk_streaming).

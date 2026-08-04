@@ -1,0 +1,18 @@
+# SECRETS FIXTURE POLICY (rulebook v3.5 §6.6 / SECRETS-POLICY.md):
+# Every credential below is intentionally fake. Replacements drawn from the
+# documented allowlist. DO NOT replace with real secrets. The scanner's own
+# test fixtures use these EXACTLY so the scanner does not fail-closed on its
+# own evidence.
+#
+# This fixture exercises scanner exit code 0 on a POST-redaction artifact.
+# It is the planted-aws-key.log content with the credential rewritten as
+# the canonical placeholder `<REDACTED:pattern-name:LEN=N>`. The scanner
+# MUST NOT match the placeholder string (no AKIA prefix, no entropy run
+# above threshold).
+
+[2026-05-13T14:32:00Z] outbound request to s3.amazonaws.com
+  authorization: AWS4-HMAC-SHA256 Credential=<REDACTED:aws-access-key:LEN=20>/20260513/us-east-1/s3/aws4_request
+  user-agent: aws-sdk-python/1.0
+  status: 200
+
+git_sha: 0123456789abcdef0123456789abcdef01234567

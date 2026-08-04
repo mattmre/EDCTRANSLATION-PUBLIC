@@ -1,0 +1,246 @@
+{
+  "scenarios": [
+    {
+      "expected_exit_code": 0,
+      "expected_fault_class": "none",
+      "expected_validator_codes": [],
+      "name": "clean"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "crc-corruption",
+      "expected_validator_codes": [
+        "R69a",
+        "LC-014"
+      ],
+      "name": "drift-trajectory-crc-mismatch"
+    },
+    {
+      "expected_exit_code": 5,
+      "expected_fault_class": "truncation",
+      "expected_validator_codes": [
+        "EXIT_5_CORRUPTION"
+      ],
+      "name": "drift-trajectory-truncated"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "hand-edit-drift",
+      "expected_validator_codes": [
+        "R69b"
+      ],
+      "name": "drift-trajectory-pattern-hand-edit"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "gate-trip-without-required-packet",
+      "expected_validator_codes": [
+        "R70"
+      ],
+      "name": "drift-replan-missing-on-gate"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R70"
+      ],
+      "name": "drift-replan-schema-invalid"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "gate-trip-without-required-packet",
+      "expected_validator_codes": [
+        "R71a"
+      ],
+      "name": "drift-impossibility-missing-on-trip"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R71a"
+      ],
+      "name": "drift-impossibility-ladder-step-missing"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R71a"
+      ],
+      "name": "drift-impossibility-ladder-relabeled"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R71b"
+      ],
+      "name": "drift-impossibility-wrong-close-reason"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "crc-corruption",
+      "expected_validator_codes": [
+        "R65b",
+        "LC-013"
+      ],
+      "name": "drift-charter-merge-crc-mismatch"
+    },
+    {
+      "expected_exit_code": 3,
+      "expected_fault_class": "chain-integrity-break",
+      "expected_validator_codes": [
+        "LC-013"
+      ],
+      "name": "drift-charter-merge-chain-break"
+    },
+    {
+      "expected_exit_code": 4,
+      "expected_fault_class": "missing-required-artifact",
+      "expected_validator_codes": [
+        "R65a"
+      ],
+      "name": "drift-charter-merge-missing-on-touched"
+    },
+    {
+      "expected_exit_code": 5,
+      "expected_fault_class": "truncation",
+      "expected_validator_codes": [
+        "EXIT_5_CORRUPTION"
+      ],
+      "name": "drift-lane-history-truncated"
+    },
+    {
+      "expected_exit_code": 3,
+      "expected_fault_class": "chain-integrity-break",
+      "expected_validator_codes": [
+        "LC-002"
+      ],
+      "name": "drift-lane-history-out-of-order"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "cross-artifact-disagreement",
+      "expected_validator_codes": [
+        "R60b"
+      ],
+      "name": "drift-heartbeat-stale-running"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R60a"
+      ],
+      "name": "drift-heartbeat-bad-state"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "cross-artifact-disagreement",
+      "expected_validator_codes": [
+        "R63"
+      ],
+      "name": "drift-boot-packet-charter-sha-stale"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R64"
+      ],
+      "name": "drift-boot-packet-egress-too-short"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "cross-artifact-disagreement",
+      "expected_validator_codes": [
+        "R66b"
+      ],
+      "name": "drift-sidecar-parent-mission-mismatch"
+    },
+    {
+      "expected_exit_code": 4,
+      "expected_fault_class": "missing-required-artifact",
+      "expected_validator_codes": [
+        "R68"
+      ],
+      "name": "drift-sidecar-resumption-packet-missing"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "cross-artifact-disagreement",
+      "expected_validator_codes": [
+        "R66a"
+      ],
+      "name": "drift-sidecar-classification-vs-fields"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "LC-001"
+      ],
+      "name": "drift-bhs-ledger-score-out-of-range"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "cross-artifact-disagreement",
+      "expected_validator_codes": [
+        "R62d"
+      ],
+      "name": "drift-phase-punchlist-charter-sha-mismatch"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "gate-trip-without-required-packet",
+      "expected_validator_codes": [
+        "R71a"
+      ],
+      "name": "drift-carry-forward-30d-no-impossibility"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R69a"
+      ],
+      "name": "drift-bhs-trajectory-window-size-mismatch"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R70"
+      ],
+      "name": "drift-replan-prior-plan-too-short"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R71a"
+      ],
+      "name": "drift-impossibility-evidence-summary-too-short"
+    },
+    {
+      "expected_exit_code": 2,
+      "expected_fault_class": "schema-invalid",
+      "expected_validator_codes": [
+        "R62b"
+      ],
+      "name": "drift-charter-load-bearing-array-empty"
+    },
+    {
+      "expected_exit_code": 1,
+      "expected_fault_class": "hand-edit-drift",
+      "expected_validator_codes": [
+        "R62c"
+      ],
+      "name": "drift-lane-charter-charter-sha-mismatch"
+    }
+  ],
+  "schema_version": "1.0",
+  "source": "tests/fixtures/endurance/_build_fixtures.py"
+}

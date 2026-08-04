@@ -1,0 +1,105 @@
+{
+  "scenarios": [
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 0,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 0,
+      "expected_prod_tier_claims_well_backed_total": 1,
+      "expected_sources_count": 1,
+      "name": "prod-backed-by-vendor-doc",
+      "r75c_outcome": "PASS"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 0,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 0,
+      "expected_prod_tier_claims_well_backed_total": 1,
+      "expected_sources_count": 1,
+      "name": "prod-backed-by-spec",
+      "r75c_outcome": "PASS"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 0,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 0,
+      "expected_prod_tier_claims_well_backed_total": 1,
+      "expected_sources_count": 1,
+      "name": "prod-backed-by-peer-reviewed",
+      "r75c_outcome": "PASS"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 0,
+      "expected_prod_tier_claims_total": 0,
+      "expected_prod_tier_claims_unbacked_total": 0,
+      "expected_prod_tier_claims_well_backed_total": 0,
+      "expected_sources_count": 1,
+      "name": "local-backed-by-blog",
+      "r75c_outcome": "PASS"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 1,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 1,
+      "expected_prod_tier_claims_well_backed_total": 0,
+      "expected_sources_count": 1,
+      "name": "prod-backed-by-blog-only-drift",
+      "r75c_outcome": "FAIL"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 1,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 1,
+      "expected_prod_tier_claims_well_backed_total": 0,
+      "expected_sources_count": 1,
+      "name": "prod-backed-by-forum-only-drift",
+      "r75c_outcome": "FAIL"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 1,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 1,
+      "expected_prod_tier_claims_well_backed_total": 0,
+      "expected_sources_count": 1,
+      "name": "prod-backed-by-unknown-only-drift",
+      "r75c_outcome": "FAIL"
+    },
+    {
+      "expected_claims_count": 1,
+      "expected_dangling_source_id_total": 1,
+      "expected_exit_code": 1,
+      "expected_prod_tier_claims_total": 1,
+      "expected_prod_tier_claims_unbacked_total": 0,
+      "expected_prod_tier_claims_well_backed_total": 1,
+      "expected_sources_count": 1,
+      "name": "dangling-source-id-drift",
+      "r75c_outcome": "FAIL"
+    },
+    {
+      "expected_claims_count": 2,
+      "expected_dangling_source_id_total": 0,
+      "expected_exit_code": 1,
+      "expected_prod_tier_claims_total": 2,
+      "expected_prod_tier_claims_unbacked_total": 1,
+      "expected_prod_tier_claims_well_backed_total": 1,
+      "expected_sources_count": 2,
+      "name": "mixed-prod-backed-and-unbacked-drift",
+      "r75c_outcome": "FAIL"
+    }
+  ],
+  "schema_version": "1.0",
+  "source": "tests/fixtures/research-sources/_build_fixtures.py"
+}

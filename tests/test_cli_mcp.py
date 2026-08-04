@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from edc_translation.auth import Principal
+from edc_translation.auth import Principal, hash_api_token
 from edc_translation.cli import main as cli_main
-from edc_translation.mcp import call_tool, list_tools
+from edc_translation.mcp import call_tool, list_tools, main as mcp_main, resolve_mcp_call_principal
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "edc_contracts"
@@ -219,7 +219,9 @@ def test_cli_rank_local_models_reports_no_models_when_local_endpoint_unset(
 def test_cli_discover_env_reports_variable_names_without_values(
     tmp_path: Path,
     capsys,
+    monkeypatch,
 ):
+    monkeypatch.setenv("EDC_TRANSLATION_ENV_DISCOVERY_ROOTS", str(tmp_path))
     (tmp_path / ".env").write_text(
         "OPENROUTER_API_KEY=secret\nEDC_TRANSLATION_LIVE_SMOKE=1\n",
         encoding="utf-8",
@@ -236,7 +238,7 @@ def test_cli_discover_env_reports_variable_names_without_values(
     assert "secret" not in output
 
 
-def test_cli_readiness_check_reports_missing_production_evidence(capsys, monkeypatch):
+def test_cli_bhs_check_reports_missing_production_evidence(capsys, monkeypatch):
     for name in (
         "TRANSLATION_CLOUD_RESIDENCY_EVIDENCE",
         "TRANSLATION_CT2_MODEL_DIR",
@@ -246,11 +248,11 @@ def test_cli_readiness_check_reports_missing_production_evidence(capsys, monkeyp
     ):
         monkeypatch.delenv(name, raising=False)
 
-    assert cli_main(["readiness-check"]) == 1
+    assert cli_main(["bhs-check"]) == 1
     payload = json.loads(capsys.readouterr().out)
 
-    assert payload["readiness"]["production_live"]["status"] == "blocked"
-    assert "TRANSLATION_CT2_MODEL_DIR" in payload["readiness"]["production_live"]["missing"]
+    assert payload["bhs"]["production_live"]["status"] == "blocked"
+    assert "TRANSLATION_CT2_MODEL_DIR" in payload["bhs"]["production_live"]["missing"]
 
 
 def test_mcp_tool_list_contains_expected_tools():
@@ -261,7 +263,7 @@ def test_mcp_tool_list_contains_expected_tools():
         "translation_get_job_status",
         "translation_get_bundle",
         "translation_live_smoke",
-        "translation_release_readiness_status",
+        "translation_bhs_evidence_status",
     }.issubset(names)
 
 
@@ -350,7 +352,7 @@ def test_mcp_job_lookup_reports_missing_job():
     assert result["error"]["code"] == "translation_job_not_found"
 
 
-def test_mcp_live_smoke_and_readiness_tools_report_status(monkeypatch):
+def test_mcp_live_smoke_and_bhs_tools_report_status(monkeypatch):
     monkeypatch.setenv("EDC_TRANSLATION_LOCAL_LLM_BASE_URL", "http://127.0.0.1:1234")
     monkeypatch.setenv("EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS", "local-model")
     monkeypatch.delenv("EDC_TRANSLATION_LIVE_SMOKE", raising=False)
@@ -364,14 +366,15 @@ def test_mcp_live_smoke_and_readiness_tools_report_status(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
     smoke = call_tool("translation_live_smoke", {"provider_id": "local_openai_compat"})
-    readiness = call_tool("translation_release_readiness_status", {})
+    bhs = call_tool("translation_bhs_evidence_status", {})
 
     assert smoke["smoke"]["attempted"] is False
     assert smoke["smoke"]["configured"] is True
-    assert readiness["readiness"]["production_live"]["status"] == "blocked"
+    assert bhs["bhs"]["production_live"]["status"] == "blocked"
 
 
-def test_mcp_discover_env_reports_names_without_values(tmp_path: Path):
+def test_mcp_discover_env_reports_names_without_values(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("EDC_TRANSLATION_ENV_DISCOVERY_ROOTS", str(tmp_path))
     (tmp_path / ".env.local").write_text(
         "GEMINI_API_KEY=secret\nEDC_TRANSLATION_GOOGLE_MODEL_ID=gemini\n",
         encoding="utf-8",
@@ -447,3 +450,142 @@ def test_mcp_submit_text_rejects_cross_tenant_principal():
 
     assert result["is_error"] is True
     assert result["error"]["code"] == "mcp_authorization_failed"
+
+
+def test_mcp_stdio_protected_mode_requires_bearer(monkeypatch):
+    """Protected EDC_AUTH_MODE must not silently grant disabled_auth full scopes."""
+
+    monkeypatch.setenv("EDC_AUTH_MODE", "static")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "local")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_HASH", hash_api_token("stdio-token"))
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_SCOPES", "models:read")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_TENANT", "tenant-a")
+    for key in (
+        "AUTHORIZATION",
+        "EDC_AUTHORIZATION",
+        "EDC_MCP_AUTHORIZATION",
+        "EDC_MCP_BEARER_TOKEN",
+        "EDC_BEARER_TOKEN",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    denied = call_tool("translation_list_engines", {})
+    assert denied["is_error"] is True
+    assert denied["error"]["code"] == "mcp_authorization_failed"
+    assert "Bearer authentication is required" in denied["error"]["message"]
+
+
+def test_mcp_stdio_protected_mode_accepts_env_bearer(monkeypatch):
+    token = "stdio-static-token"
+    monkeypatch.setenv("EDC_AUTH_MODE", "static")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "local")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_HASH", hash_api_token(token))
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_SCOPES", "models:read")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_TENANT", "tenant-a")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_SUBJECT", "stdio-caller")
+    monkeypatch.setenv("AUTHORIZATION", f"Bearer {token}")
+
+    result = call_tool("translation_list_engines", {})
+    assert "engines" in result
+    assert result.get("is_error") is not True
+
+    principal = resolve_mcp_call_principal({})
+    assert principal.subject == "stdio-caller"
+    assert principal.tenant_id == "tenant-a"
+    assert principal.auth_type == "api_token"
+
+
+def test_mcp_stdio_protected_mode_raw_token_env(monkeypatch):
+    token = "stdio-raw-token"
+    monkeypatch.setenv("EDC_AUTH_MODE", "static")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "local")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_HASH", hash_api_token(token))
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_SCOPES", "models:read")
+    monkeypatch.setenv("EDC_MCP_BEARER_TOKEN", token)
+    for key in ("AUTHORIZATION", "EDC_AUTHORIZATION", "EDC_MCP_AUTHORIZATION"):
+        monkeypatch.delenv(key, raising=False)
+
+    result = call_tool("translation_list_engines", {})
+    assert "engines" in result
+
+
+def test_mcp_stdio_disabled_auth_rejected_outside_local(monkeypatch):
+    monkeypatch.setenv("EDC_AUTH_MODE", "disabled")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "production")
+
+    result = call_tool("translation_list_engines", {})
+    assert result["is_error"] is True
+    assert result["error"]["code"] == "mcp_authorization_failed"
+    assert "local-only" in result["error"]["message"]
+
+
+def test_mcp_stdio_explicit_principal_bypasses_env_gate(monkeypatch):
+    """Library/HTTP callers that already bound a principal must not re-require env Bearer."""
+
+    monkeypatch.setenv("EDC_AUTH_MODE", "static")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "local")
+    for key in (
+        "AUTHORIZATION",
+        "EDC_AUTHORIZATION",
+        "EDC_MCP_AUTHORIZATION",
+        "EDC_MCP_BEARER_TOKEN",
+        "EDC_BEARER_TOKEN",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    principal = Principal(
+        subject="already-bound",
+        tenant_id="tenant-a",
+        scopes=frozenset({"models:read"}),
+        auth_type="api_token",
+    )
+    result = call_tool("translation_list_engines", {}, principal=principal)
+    assert "engines" in result
+
+
+def test_mcp_stdio_main_fail_closed_without_bearer(monkeypatch, capsys):
+    monkeypatch.setenv("EDC_AUTH_MODE", "static")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "local")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_HASH", hash_api_token("unused"))
+    for key in (
+        "AUTHORIZATION",
+        "EDC_AUTHORIZATION",
+        "EDC_MCP_AUTHORIZATION",
+        "EDC_MCP_BEARER_TOKEN",
+        "EDC_BEARER_TOKEN",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    code = mcp_main(
+        [
+            "--call-tool",
+            "translation_list_engines",
+            "--arguments-json",
+            "{}",
+        ]
+    )
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["is_error"] is True
+    assert payload["error"]["code"] == "mcp_authorization_failed"
+
+
+def test_mcp_stdio_audit_fail_closed_when_store_unavailable(monkeypatch):
+    token = "stdio-audit-token"
+    monkeypatch.setenv("EDC_AUTH_MODE", "static")
+    monkeypatch.setenv("EDC_DEPLOYMENT_ENV", "local")
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_HASH", hash_api_token(token))
+    monkeypatch.setenv("EDC_STATIC_API_TOKEN_SCOPES", "models:read")
+    monkeypatch.setenv("AUTHORIZATION", f"Bearer {token}")
+
+    class _BrokenAudit:
+        def record(self, *_args, **_kwargs):
+            raise RuntimeError("audit backend down")
+
+    monkeypatch.setattr(
+        "edc_translation.mcp.DEFAULT_AUDIT_STORE",
+        _BrokenAudit(),
+    )
+    result = call_tool("translation_list_engines", {})
+    assert result["is_error"] is True
+    assert result["error"]["code"] == "mcp_audit_unavailable"

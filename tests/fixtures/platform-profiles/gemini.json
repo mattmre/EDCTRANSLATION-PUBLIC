@@ -1,0 +1,20 @@
+{
+  "platform_name": "gemini",
+  "platform_version": "gemini-cli-1.x",
+  "model_family": "gemini-2.5-pro",
+  "capabilities": {
+    "shell_access": "available",
+    "filesystem_access": "available",
+    "network_access": "available",
+    "scm_access": "available",
+    "browser_automation": "unavailable",
+    "spawn_fresh_agent": "available",
+    "different_model_family": "available",
+    "schedule_long_haul": "available",
+    "approval_escalation": "available",
+    "artifact_persistence": "available"
+  },
+  "model_stack_present": false,
+  "degraded_mode": false,
+  "degraded_reason": null
+}

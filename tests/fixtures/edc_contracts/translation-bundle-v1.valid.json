@@ -30,7 +30,7 @@
   },
   "model_provenance": {
     "weights_sha256": "n/a",
-    "runtime": "edc_translation.translation",
+    "runtime": "ocr_local.translation",
     "runtime_version": "builtin"
   },
   "quality_scores": {

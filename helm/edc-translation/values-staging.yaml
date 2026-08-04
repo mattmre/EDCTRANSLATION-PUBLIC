@@ -5,7 +5,9 @@ platform:
 replicaCount: 1
 
 auth:
-  mode: jwt_ldap
+  # Standalone HMAC JWT is useful for staging topology validation only. It is
+  # not external identity evidence and readiness reports it as non-external.
+  mode: standalone_jwt
   existingSecret: edc-translation-auth
 
 worker:
@@ -13,6 +15,14 @@ worker:
   runtimeAdapterVerified: false
   replicaCount: 1
   queueBackend: kafka
+
+dataPlane:
+  outboxPublisher:
+    enabled: true
+  resultConsumer:
+    enabled: true
+  segmentWorker:
+    enabled: true
 
 mcp:
   enabled: true
@@ -52,7 +62,7 @@ keda:
     consumerGroup: edc-translation-workers
     lagThreshold: "5"
   postgres:
-    enabled: false
+    enabled: true
 
 cnpg:
   enabled: true
@@ -84,6 +94,6 @@ strimzi:
     translation-results:
       partitions: 6
       replicas: 1
-    translation-dead-letter:
+    translation-dlq:
       partitions: 3
       replicas: 1

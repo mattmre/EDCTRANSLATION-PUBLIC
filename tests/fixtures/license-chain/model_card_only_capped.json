@@ -1,0 +1,27 @@
+{
+  "manifest_version": "v3.5",
+  "source_model": {
+    "model_id": "example.org/foundation-model-1.0",
+    "license": "apache-2.0",
+    "license_source": "model_card"
+  },
+  "derivative_model": {
+    "model_id": "example.org/derivative-model-1.0",
+    "license": "apache-2.0",
+    "license_source": "model_card"
+  },
+  "conversion_method": "fine-tune-full",
+  "license_chain": [
+    {
+      "model_id": "example.org/foundation-model-1.0",
+      "license": "apache-2.0",
+      "license_source": "model_card"
+    },
+    {
+      "model_id": "example.org/derivative-model-1.0",
+      "license": "apache-2.0",
+      "license_source": "model_card"
+    }
+  ],
+  "usage_restrictions": ["none"]
+}

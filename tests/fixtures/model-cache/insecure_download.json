@@ -1,0 +1,17 @@
+{
+  "manifest_version": "v3.5",
+  "artifacts": [
+    {
+      "artifact_id": "huggingface.co/Helsinki-NLP/opus-mt-en-de",
+      "source_model_id": "Helsinki-NLP/opus-mt-en-de",
+      "revision": "1234abcd5678efff90112233445566778899aabb",
+      "download_command": "curl -k https://example.com/model.bin -o models/foo.bin",
+      "hash_sha256": "286b9ea5f3ab25fbc13ee92a8763af0ea42610fed0f63c62d233af17d2610f58",
+      "license": "Apache-2.0",
+      "cache_path": "models/foo.bin",
+      "ignored_because": "binary_size",
+      "ignored_because_detail": null,
+      "verification_command": "sha256sum models/foo.bin | cut -d' ' -f1"
+    }
+  ]
+}

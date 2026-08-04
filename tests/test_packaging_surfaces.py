@@ -5,27 +5,197 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_local_compose_initializes_job_volume_and_uses_liveness_healthchecks():
+    compose = yaml.safe_load(
+        (ROOT / "docker-compose.local.yml").read_text(encoding="utf-8")
+    )
+    services = compose["services"]
+
+    assert services["jobs-init"]["image"].startswith("busybox:1.37@sha256:")
+    assert services["postgres"]["image"].startswith("postgres:16-alpine@sha256:")
+    assert services["jobs-init"]["user"] == "0:0"
+    assert services["jobs-init"]["restart"] == "no"
+    assert services["jobs-init"]["command"] == [
+        "chown",
+        "-R",
+        "65532:65532",
+        "/data/jobs",
+    ]
+    assert (
+        services["api"]["depends_on"]["jobs-init"]["condition"]
+        == "service_completed_successfully"
+    )
+    assert "/health" in services["api"]["healthcheck"]["test"][-1]
+    assert "/readyz" not in services["api"]["healthcheck"]["test"][-1]
+    assert "/health" in services["mcp"]["healthcheck"]["test"][-1]
+    assert "/readyz" not in services["mcp"]["healthcheck"]["test"][-1]
+
+
+def test_compose_and_cnpg_postgres_images_are_digest_pinned():
+    """Third-party Postgres refs must stay digest-pinned (no floating major tags)."""
+    prod = yaml.safe_load(
+        (ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    )
+    assert prod["services"]["postgres"]["image"].startswith("postgres:16@sha256:")
+
+    for name in (
+        "docker-compose.local.yml",
+        "docker-compose.local-data-plane.yml",
+        "docker-compose.single-machine.yml",
+    ):
+        compose = yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))
+        assert compose["services"]["postgres"]["image"].startswith(
+            "postgres:16-alpine@sha256:"
+        ), name
+
+    values = yaml.safe_load(
+        (ROOT / "helm" / "edc-translation" / "values.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert values["cnpg"]["imageName"].startswith(
+        "ghcr.io/cloudnative-pg/postgresql:16@sha256:"
+    )
+    kind = yaml.safe_load(
+        (
+            ROOT / "helm" / "edc-translation" / "values-kind-overnight.yaml"
+        ).read_text(encoding="utf-8")
+    )
+    assert kind["cnpg"]["imageName"].startswith(
+        "ghcr.io/cloudnative-pg/postgresql:16@sha256:"
+    )
+
+
+def test_local_kubernetes_deploy_is_source_bound_and_uses_supported_profile():
+    script = (ROOT / "scripts" / "deploy-to-local-k8s.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert 'SOURCE_REV="$(git rev-parse --verify HEAD)"' in script
+    assert 'IMAGE_TAG="${IMAGE_TAG:-local-${SOURCE_REV:0:12}}"' in script
+    assert 'kind load docker-image "$IMAGE_REF"' in script
+    assert '--set "image.tag=$IMAGE_TAG"' in script
+    assert "--set worker.enabled=false" in script
+    assert "--set worker.enabled=true" not in script
+    assert "busybox:1.37@sha256:" in script
 
 
 def test_dockerfile_exposes_api():
     text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "uvicorn" in text
     assert "edc_translation.api:app" in text
-    assert "COPY schemas ./schemas" in text
-    assert "mkdir -p /data/jobs" in text
-    assert "chown -R appuser:appuser /app /data" in text
+    assert text.count("FROM cgr.dev/chainguard/python:") == 2
+    assert "latest-dev@sha256:" in text
+    assert "latest@sha256:" in text
+    assert "COPY --chown=65532:65532 schemas ./schemas" in text
+    assert "python -m venv /home/nonroot/venv" in text
+    assert "COPY --from=builder --chown=65532:65532" in text
+    assert "USER 65532" in text
+    assert "ENTRYPOINT []" in text
+    assert "ARG EDC_TRANSLATION_INSTALL_PROFILE\n" in text
+    assert "ARG EDC_TRANSLATION_INSTALL_PROFILE=" not in text
+    assert "--require-hashes" in text
+    assert "--no-deps --no-build-isolation" in text
+    assert "container-production-py314.lock" in text
+    assert '*) echo "missing or unsupported install profile"' in text
 
 
-def test_contract_schema_loader_supports_installed_container_workdir():
+def test_helm_runtime_uid_matches_container_image_user():
+    values = yaml.safe_load(
+        (ROOT / "helm" / "edc-translation" / "values.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert values["podSecurityContext"]["runAsNonRoot"] is True
+    assert values["podSecurityContext"]["runAsUser"] == 65532
+
+
+def test_docker_build_context_is_deny_by_default():
+    patterns = [
+        line.strip()
+        for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+    assert patterns[0] == "**"
+    assert set(patterns[1:]) == {
+        "!Dockerfile",
+        "!.dockerignore",
+        "!pyproject.toml",
+        "!README.md",
+        "!container/",
+        "!container/apply_cpython_htmlparser_cve_2026_15308.py",
+        "!requirements/",
+        "!requirements/container-base-py314.lock",
+        "!requirements/container-ct2-py314.lock",
+        "!requirements/container-production-py314.lock",
+        "!edc_translation/",
+        "!edc_translation/**",
+        "edc_translation/**/__pycache__/",
+        "edc_translation/**/*.pyc",
+        "edc_translation/**/*.pyo",
+        "!schemas/",
+        "!schemas/**",
+    }
+    assert not any(".env" in pattern for pattern in patterns[1:])
+
+
+def test_container_lock_profiles_pin_dependencies_with_hashes():
+    lock_dir = ROOT / "requirements"
+
+    for profile in ("base", "ct2", "production"):
+        text = (lock_dir / f"container-{profile}-py314.lock").read_text(
+            encoding="utf-8"
+        )
+        assert "--hash=sha256:" in text
+        assert "setuptools==" in text
+        for package in (
+            "cryptography",
+            "fastapi",
+            "jsonschema",
+            "pydantic",
+            "pyyaml",
+            "uvicorn",
+        ):
+            assert f"{package}==" in text.lower()
+    assert "ctranslate2==" in (
+        lock_dir / "container-ct2-py314.lock"
+    ).read_text(encoding="utf-8")
+    production = (lock_dir / "container-production-py314.lock").read_text(
+        encoding="utf-8"
+    )
+    for package in ("aiokafka", "ctranslate2", "psycopg", "sentencepiece"):
+        assert f"{package}==" in production
+
+
+def test_dockerfile_backports_and_loads_pinned_htmlparser_security_fix():
+    text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    helper = ROOT / "container" / "apply_cpython_htmlparser_cve_2026_15308.py"
+
+    assert helper.is_file()
+    assert "07efb08123ba9367a7107325adb9d5626dca1ca9" in text
+    assert "apply_cpython_htmlparser_cve_2026_15308.py" in text
+    assert "/home/nonroot/stdlib-overlays" in text
+    assert 'PYTHONPATH="/home/nonroot/stdlib-overlays"' in text
+    assert "5c5ed245889135564e75dfed9a47aeb6b4d3e5a2e9614d918a986767e3747539" in (
+        helper.read_text(encoding="utf-8")
+    )
+
+
+def test_contract_schema_loader_uses_installed_package_resources():
     contracts = (ROOT / "edc_translation" / "contracts.py").read_text(
         encoding="utf-8"
     )
 
-    assert "PACKAGE_SCHEMA_DIR" in contracts
-    assert 'Path(__file__).resolve().parent / "schemas"' in contracts
-    assert 'Path.cwd() / "schemas"' in contracts
+    assert 'files("edc_translation").joinpath(' in contracts
+    assert 'Path.cwd() / "schemas"' not in contracts
+    assert '"schemas"' in contracts
 
 
 def test_package_exposes_worker_entrypoint():
@@ -61,13 +231,17 @@ def test_helm_chart_exposes_optional_ct2_engine_config():
     deployment = (chart / "templates" / "deployment.yaml").read_text(
         encoding="utf-8"
     )
+    helpers = (chart / "templates" / "_helpers.tpl").read_text(encoding="utf-8")
 
     assert "localCt2OpusModelDir" in values
     assert "localCt2NllbModelDir" in values
     assert "localCt2MadladModelDir" in values
-    assert "EDC_TRANSLATION_LOCAL_CT2_OPUS_MODEL_DIR" in deployment
-    assert "EDC_TRANSLATION_LOCAL_CT2_NLLB_MODEL_DIR" in deployment
-    assert "EDC_TRANSLATION_LOCAL_CT2_MADLAD_MODEL_DIR" in deployment
+    assert "EDC_TRANSLATION_LOCAL_CT2_OPUS_MODEL_DIR" in helpers
+    assert "EDC_TRANSLATION_LOCAL_CT2_NLLB_MODEL_DIR" in helpers
+    assert "EDC_TRANSLATION_LOCAL_CT2_MADLAD_MODEL_DIR" in helpers
+    assert "EDC_TRANSLATION_MODEL_TRUST_MANIFEST" in helpers
+    assert "EDC_TRANSLATION_MODEL_TRUST_MANIFEST_SHA256" in helpers
+    assert "modelTrust:" in values
     assert "EDC_TRANSLATION_CT2_DEVICE" in deployment
 
 
@@ -77,6 +251,7 @@ def test_helm_chart_exposes_optional_auto_route_smoke_gate():
     deployment = (chart / "templates" / "deployment.yaml").read_text(
         encoding="utf-8"
     )
+    helpers = (chart / "templates" / "_helpers.tpl").read_text(encoding="utf-8")
 
     assert "autoRoute" in values
     assert "enabled: false" in values
@@ -88,7 +263,7 @@ def test_helm_chart_exposes_optional_auto_route_smoke_gate():
     assert ".Values.translation.smoke.autoRoute.source" in deployment
     assert ".Values.translation.smoke.autoRoute.target" in deployment
     assert ".Values.translation.smoke.autoRoute.allowNcLicensed" in deployment
-    assert "EDC_TRANSLATION_LOCAL_CT2_OPUS_MODEL_DIR" in deployment
+    assert "EDC_TRANSLATION_LOCAL_CT2_OPUS_MODEL_DIR" in helpers
 
 
 def test_helm_chart_exposes_optional_local_job_store():
@@ -150,6 +325,10 @@ def test_helm_chart_exposes_mandatory_platform_surfaces():
     assert (chart / "values-production.yaml").is_file()
     assert (chart / "values-staging.yaml").is_file()
     assert "production: true" in prod_values
+    assert "mode: external_identity_required" in prod_values
+    assert "decisionStatus: pending" in prod_values
+    assert "offlineRenderNonProof: true" not in prod_values
+    assert "ldapUrl:" not in prod_values
     assert "environment: approved_staging" in staging_values
     assert "ServiceAccount" in templates
     assert "automountServiceAccountToken" in templates
@@ -194,7 +373,27 @@ def test_helm_default_and_production_profiles_render():
             "-f",
             str(chart / "values-production.yaml"),
             "--set",
-            "auth.existingSecret=",
+            "cnpg.backups.volumeSnapshot.offlineRenderValidation=true",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    unflagged_prod = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc-translation",
+            str(chart),
+            "-f",
+            str(chart / "values-production.yaml"),
+            "--set",
+            "auth.offlineRenderNonProof=true",
+            "--set",
+            "platform.environment=offline-render-nonproof",
+            "--set",
+            "auth.mode=standalone_jwt",
         ],
         cwd=ROOT,
         check=False,
@@ -209,6 +408,14 @@ def test_helm_default_and_production_profiles_render():
             str(chart),
             "-f",
             str(chart / "values-production.yaml"),
+            "--set",
+            "cnpg.backups.volumeSnapshot.offlineRenderValidation=true",
+            "--set",
+            "auth.offlineRenderNonProof=true",
+            "--set",
+            "platform.environment=offline-render-nonproof",
+            "--set",
+            "auth.mode=standalone_jwt",
         ],
         cwd=ROOT,
         check=True,
@@ -221,18 +428,164 @@ def test_helm_default_and_production_profiles_render():
     assert "kind: Cluster" not in default_render
     assert "kind: Kafka" not in default_render
     assert blocked_prod.returncode != 0
-    assert "production profile requires auth.existingSecret" in blocked_prod.stderr
+    assert (
+        "production profile requires auth.externalIdentity.decisionStatus=accepted"
+        in blocked_prod.stderr
+    )
+    assert unflagged_prod.returncode != 0
+    assert "require snapshot.storage.k8s.io/v1/VolumeSnapshot" in unflagged_prod.stderr
     assert "kind: ScaledObject" in prod_render
     assert "kind: Cluster" in prod_render
     assert "kind: Kafka" in prod_render
     assert "name: EDC_AUTH_MODE" in prod_render
-    assert 'value: "jwt_ldap"' in prod_render
+    assert 'value: "standalone_jwt"' in prod_render
+    assert 'value: "offline-render-nonproof"' in prod_render
+    assert "EDC_LDAP_" not in prod_render
     assert 'name: "edc-translation-auth"' in prod_render
     assert "kind: NetworkPolicy" in prod_render
     assert "podSelector: {}" not in prod_render
     assert "\n  egress:\n    - {}\n" not in prod_render
     assert "kind: Ingress" in prod_render
     assert "nvidia.com/gpu: 1" in prod_render
+    assert prod_render.count("name: EDC_TRANSLATION_MODEL_CACHE_REQUIRED") >= 3
+    assert prod_render.count("name: EDC_TRANSLATION_MODEL_CACHE_DIR") >= 3
+    assert prod_render.count("name: EDC_TRANSLATION_GPU_REQUIRED") >= 3
+    assert prod_render.count('mountPath: "/models"') >= 3
+    assert prod_render.count('claimName: "edc-translation-model-cache"') >= 3
+    assert prod_render.count("timeoutSeconds: 5") >= 2
+
+
+def test_worker_resource_override_cannot_remove_selected_gpu_limit():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+
+    chart = ROOT / "helm" / "edc-translation"
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc-translation",
+            str(chart),
+            "--set",
+            "worker.enabled=true",
+            "--set",
+            "worker.replicaCount=1",
+            "--set",
+            "gpuProfile.selected=gpu-1x16",
+            "--set",
+            "worker.resources.limits.cpu=250m",
+            "--set",
+            "worker.resources.limits.memory=1Gi",
+        ],
+        cwd=ROOT,
+        check=True,
+        text=True,
+        capture_output=True,
+    ).stdout
+
+    worker = render.split("name: edc-translation-edc-translation-worker", 1)[1]
+    assert "nvidia.com/gpu: 1" in worker
+    assert "cpu: 250m" in worker
+    assert "memory: 1Gi" in worker
+
+
+def test_mcp_resource_override_cannot_remove_selected_gpu_or_model_contract():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+
+    chart = ROOT / "helm" / "edc-translation"
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc-translation",
+            str(chart),
+            "--set",
+            "mcp.enabled=true",
+            "--set",
+            "mcp.replicaCount=1",
+            "--set",
+            "gpuProfile.selected=gpu-1x16",
+            "--set",
+            "mcp.resources.limits.cpu=250m",
+            "--set",
+            "modelCache.enabled=true",
+            "--set",
+            "modelCache.existingClaim=model-cache",
+            "--set",
+            "modelTrust.enabled=true",
+            "--set",
+            "modelTrust.existingSecret=model-trust",
+            "--set",
+            "translation.ct2.localCt2OpusModelDir=/models/opus",
+        ],
+        cwd=ROOT,
+        check=True,
+        text=True,
+        capture_output=True,
+    ).stdout
+
+    mcp = render.split("name: edc-translation-edc-translation-mcp", 1)[1]
+    assert "nvidia.com/gpu: 1" in mcp
+    assert "cpu: 250m" in mcp
+    assert "name: EDC_TRANSLATION_MODEL_CACHE_REQUIRED" in mcp
+    assert "name: EDC_TRANSLATION_LOCAL_CT2_OPUS_MODEL_DIR" in mcp
+    assert "name: EDC_TRANSLATION_MODEL_TRUST_MANIFEST" in mcp
+    assert "name: EDC_TRANSLATION_MODEL_TRUST_MANIFEST_SHA256" in mcp
+    assert 'claimName: "model-cache"' in mcp
+    assert 'secretName: "model-trust"' in mcp
+    assert "timeoutSeconds: 5" in mcp
+
+
+def test_local_ct2_helm_render_requires_trust_manifest_secret():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+
+    chart = ROOT / "helm" / "edc-translation"
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc-translation",
+            str(chart),
+            "--set",
+            "modelCache.enabled=true",
+            "--set",
+            "modelCache.existingClaim=model-cache",
+            "--set",
+            "translation.ct2.localCt2OpusModelDir=/models/opus",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+
+    assert render.returncode != 0
+    assert "modelTrust.enabled=true is required" in render.stderr
+
+
+def test_readiness_budgets_fit_helm_probe_timeout():
+    from edc_translation.api import (
+        KAFKA_READINESS_TIMEOUT_SECONDS,
+        POSTGRES_READINESS_TIMEOUT_SECONDS,
+        READINESS_AGGREGATE_BUDGET_SECONDS,
+    )
+    from edc_translation.readiness import (
+        GPU_PROBE_TIMEOUT_SECONDS,
+        LOCAL_PROVIDER_TIMEOUT_SECONDS,
+    )
+
+    helm_timeout_seconds = 5
+    sequential_probe_budget = (
+        POSTGRES_READINESS_TIMEOUT_SECONDS
+        + KAFKA_READINESS_TIMEOUT_SECONDS
+        + GPU_PROBE_TIMEOUT_SECONDS
+        + LOCAL_PROVIDER_TIMEOUT_SECONDS
+    )
+
+    assert sequential_probe_budget < READINESS_AGGREGATE_BUDGET_SECONDS
+    assert READINESS_AGGREGATE_BUDGET_SECONDS < helm_timeout_seconds
 
 
 def test_helm_staging_profile_renders_approved_staging_surfaces():
@@ -260,7 +613,7 @@ def test_helm_staging_profile_renders_approved_staging_surfaces():
     assert "kind: Kafka" in staging_render
     assert "kind: Ingress" not in staging_render
     assert "edc-translation-postgres-daily" not in staging_render
-    assert 'value: "jwt_ldap"' in staging_render
+    assert 'value: "standalone_jwt"' in staging_render
     assert "cnpg.io/cluster: edc-translation-postgres" in staging_render
     assert "strimzi.io/cluster: edc-translation-kafka" in staging_render
     assert "min.insync.replicas: 1" in staging_render
@@ -393,16 +746,26 @@ def test_ansible_readme_documents_dry_run_runtime_requirement_and_examples():
     ) in readme
 
 
-def test_public_deployment_docs_cover_ansible_dry_run_examples():
-    deployment = (ROOT / "docs" / "05-DEPLOYMENT.md").read_text(encoding="utf-8")
+def test_bhs_local_review_records_ansible_runtime_gap_and_dry_run_examples():
+    review = (ROOT / "docs" / "bhs-local-review-2026-05-16.md").read_text(
+        encoding="utf-8"
+    )
 
-    assert "ansible-playbook --version" in deployment
+    assert "ansible-playbook --version" in review
+    assert "`ansible-playbook` is not installed" in review
+    assert "Ansible evidence is limited to checked-in mapping tests" in review
     assert (
         "ansible-playbook -i ansible/inventory/example.ini "
         "ansible/playbooks/deploy.yml --check --diff"
-    ) in deployment
-    assert "edc_worker" in deployment
-    assert "edc_model_cache" in deployment
+    ) in review
+    assert (
+        '--extra-vars "edc_worker={enabled: true, replicas: 1, '
+        'queue_backend: local} edc_mcp={enabled: true, replicas: 1}"'
+    ) in review
+    assert (
+        '--extra-vars "edc_model_cache={enabled: true, pvc_name: '
+        'edc-translation-model-cache} edc_gpu={profile: gpu-1x16}"'
+    ) in review
 
 
 def test_admin_html_is_static_and_named():
@@ -421,4 +784,192 @@ def test_admin_static_asset_is_in_package_data():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
     assert "[tool.setuptools.package-data]" in pyproject
-    assert 'edc_translation = ["static/*.html", "schemas/*.json"]' in pyproject
+    assert 'edc_translation = ["schemas/*.json", "static/*.html"]' in pyproject
+
+
+def test_worker_helm_drain_safe_settings_and_keda_omits_replicas():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+
+    chart = ROOT / "helm" / "edc-translation"
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc-translation",
+            str(chart),
+            "--set",
+            "worker.enabled=true",
+            "--set",
+            "worker.replicaCount=2",
+            "--set",
+            "worker.queueBackend=postgres",
+            "--set",
+            "keda.enabled=true",
+            "--set",
+            "keda.kafka.bootstrapServers=redpanda:9092",
+            "--set",
+            "keda.postgres.enabled=true",
+            "--set",
+            "keda.postgres.connectionFromSecret=pg",
+            "--set",
+            "drain.enabled=true",
+            "--set",
+            "drain.terminationGracePeriodSeconds=960",
+            "--set",
+            "drain.preStopSleepSeconds=15",
+            "--set",
+            "drain.podDisruptionBudget.enabled=true",
+            "--set",
+            "drain.podDisruptionBudget.minAvailable=1",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert render.returncode == 0, render.stderr
+    out = render.stdout
+    assert "kind: Deployment" in out
+    assert "name: edc-translation-worker" in out or "edc-translation-edc-translation-worker" in out
+    # KEDA owns scale: no static replicas field on worker deployment body.
+    # Find the worker deployment block and assert replicas key is absent.
+    worker_idx = out.find("component: worker")
+    assert worker_idx != -1
+    # termination grace + preStop + lease env + PDB + KEDA scaleDown
+    assert "terminationGracePeriodSeconds: 960" in out
+    assert "preStop:" in out
+    assert "import time; time.sleep(15)" in out
+    assert "EDC_TRANSLATION_LEASE_TTL_SECONDS" in out
+    assert "EDC_TRANSLATION_LEASE_HEARTBEAT_SECONDS" in out
+    assert "EDC_TRANSLATION_PROCESSING_DEADLINE_SECONDS" in out
+    assert "kind: PodDisruptionBudget" in out
+    assert "minAvailable: 1" in out
+    assert "scaleDown:" in out
+    assert "stabilizationWindowSeconds: 300" in out
+    # Worker deployment should not set replicas when KEDA enabled.
+    # Parse crude: between first "kind: Deployment" that contains worker command
+    assert "edc-translation-worker" in out
+    # Ensure ScaledObject targets worker
+    assert "kind: ScaledObject" in out
+
+
+def test_worker_helm_sets_replicas_when_keda_disabled():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+
+    chart = ROOT / "helm" / "edc-translation"
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc-translation",
+            str(chart),
+            "--set",
+            "worker.enabled=true",
+            "--set",
+            "worker.replicaCount=3",
+            "--set",
+            "worker.queueBackend=local",
+            "--set",
+            "keda.enabled=false",
+            "--set",
+            "drain.enabled=true",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert render.returncode == 0, render.stderr
+    assert "replicas: 3" in render.stdout
+    assert "terminationGracePeriodSeconds: 960" in render.stdout
+
+
+def test_footprint_quota_renders_when_enabled():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+    chart = ROOT / "helm" / "edc-translation"
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc",
+            str(chart),
+            "--set",
+            "footprint.enabled=true",
+            "--set",
+            "footprint.mode=share",
+            "--set",
+            "footprint.maxGpu=1",
+            "--set",
+            "footprint.maxMemory=16Gi",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert render.returncode == 0, render.stderr
+    assert "kind: ResourceQuota" in render.stdout
+    assert "edc-translation.io/footprint-mode" in render.stdout or "footprint-mode" in render.stdout
+    assert "requests.nvidia.com/gpu" in render.stdout
+
+
+def test_spark_share_values_file_renders_footprint_quota():
+    if shutil.which("helm") is None:
+        pytest.skip("helm is not installed")
+    chart = ROOT / "helm" / "edc-translation"
+    values_share = chart / "values-spark-share.yaml"
+    assert values_share.is_file()
+    render = subprocess.run(
+        [
+            "helm",
+            "template",
+            "edc",
+            str(chart),
+            "-f",
+            str(chart / "values.yaml"),
+            "-f",
+            str(values_share),
+            "--set",
+            "worker.enabled=true",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert render.returncode == 0, render.stderr
+    assert "kind: ResourceQuota" in render.stdout
+    assert "kind: LimitRange" in render.stdout
+    assert 'edc-translation.io/footprint-mode: "share"' in render.stdout or (
+        "footprint-mode" in render.stdout and "share" in render.stdout
+    )
+    assert "requests.nvidia.com/gpu" in render.stdout
+    assert "terminationGracePeriodSeconds: 960" in render.stdout
+
+
+def test_single_machine_compose_and_sidecar_pack_exist():
+    compose = ROOT / "docker-compose.single-machine.yml"
+    text = compose.read_text(encoding="utf-8")
+    assert "EDC_TRANSLATION_JOB_BACKEND: postgres" in text or "EDC_TRANSLATION_JOB_BACKEND=postgres" in text
+    assert "edc-translation-worker" in text
+    assert "postgres" in text
+    sidecar = ROOT / "docs" / "sidecar-ocr-integration.md"
+    assert sidecar.is_file()
+    assert "DocumentBundle" in sidecar.read_text(encoding="utf-8")
+    footprint_runbook = ROOT / "docs" / "runbooks" / "dense-gpu-footprint.md"
+    assert footprint_runbook.is_file()
+    assert "values-spark-share" in footprint_runbook.read_text(encoding="utf-8")
+    blocker = (
+        ROOT
+        / "docs"
+        / "evidence"
+        / "v1-release-operator-slots"
+        / "PHASE12-16-BLOCKER-PACKET.md"
+    )
+    assert blocker.is_file()
+    body = blocker.read_text(encoding="utf-8")
+    assert "claimable_100" in body
+    assert "must not invent" in body.lower() or "not invent" in body.lower()

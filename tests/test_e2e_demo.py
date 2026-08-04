@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from edc_translation.api import app
-from edc_translation.release_readiness import release_readiness_rubric_status
+from edc_translation.bhs_evidence import bhs_rubric_status
 from edc_translation.cli import main as cli_main
 from edc_translation.client import TranslationClient
 from edc_translation.mcp import call_tool
@@ -38,7 +38,8 @@ def test_free_demo_data_end_to_end_surfaces(tmp_path: Path, monkeypatch, capsys)
     assert api_response.status_code == 202
     api_job = api_response.json()["job"]
     api_bundle = client.get(
-        f"/api/v1/translation/jobs/{api_job['job_id']}/bundle"
+        f"/api/v1/translation/jobs/{api_job['job_id']}/bundle",
+        headers={"X-EDC-Tenant-ID": "e2e-demo"},
     ).json()["translation_bundle"]
     assert api_bundle["translated_spans"][0]["translated_text"].endswith("[en->fr]")
 
@@ -99,7 +100,7 @@ def test_free_demo_data_end_to_end_surfaces(tmp_path: Path, monkeypatch, capsys)
                     "mcp",
                     "python_client",
                     "custody_evidence",
-                    "readiness_product_e2e",
+                    "bhs_product_e2e",
                 ],
                 "jobs": [
                     api_job["job_id"],
@@ -114,16 +115,21 @@ def test_free_demo_data_end_to_end_surfaces(tmp_path: Path, monkeypatch, capsys)
         encoding="utf-8",
     )
 
-    readiness = release_readiness_rubric_status(env={}, product_e2e_artifact=str(artifact))
-    assert readiness["lanes"]["product_e2e"]["score"] == 50
-    assert readiness["lanes"]["product_e2e"]["artifact"]["valid"] is True
-    assert readiness["lanes"]["product_e2e"]["live_smoke_passed"] is False
-    assert readiness["lanes"]["production_live"]["score"] == 0
-    assert readiness["claimable_100"] is False
+    bhs = bhs_rubric_status(env={}, product_e2e_artifact=str(artifact))
+    assert bhs["lanes"]["product_e2e"]["score"] == 50
+    assert bhs["lanes"]["product_e2e"]["artifact"]["valid"] is True
+    assert bhs["lanes"]["product_e2e"]["live_smoke_passed"] is False
+    assert bhs["lanes"]["production_live"]["score"] == 0
+    assert bhs["claimable_100"] is False
 
 
-def test_demo_fixture_declares_public_license():
-    demo = _demo()
+def test_checked_in_product_e2e_artifact_scores_product_lane_only():
+    artifact = ROOT / "examples" / "e2e-demo" / "product-e2e-artifact.local.json"
 
-    assert demo["dataset"]["license"] == "CC0-1.0"
-    assert demo["dataset"]["source"] == "Project-authored deterministic E2E smoke fixture"
+    bhs = bhs_rubric_status(env={}, product_e2e_artifact=str(artifact))
+
+    assert bhs["lanes"]["product_e2e"]["score"] == 50
+    assert bhs["lanes"]["product_e2e"]["artifact"]["dataset_license"] == "CC0-1.0"
+    assert bhs["lanes"]["product_e2e"]["live_smoke_passed"] is False
+    assert bhs["lanes"]["production_live"]["score"] == 0
+    assert bhs["claimable_100"] is False

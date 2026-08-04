@@ -4,6 +4,47 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+QUALITY_REPORT_SCHEMA_FIELDS = (
+    "schema_version",
+    "provider_id",
+    "model_id",
+    "approved_provider_evidence_ref",
+    "benchmark_artifact_ref",
+    "document_class",
+    "source_language",
+    "target_language",
+    "score",
+    "quality_class",
+    "thresholds",
+    "signals",
+    "segment_count",
+    "below_threshold_count",
+    "generated_at",
+)
+
+DOCUMENT_CLASS_THRESHOLDS = {
+    "general": {
+        "minimum_score": 0.80,
+        "review_below": 0.88,
+        "block_below": 0.65,
+    },
+    "clinical": {
+        "minimum_score": 0.90,
+        "review_below": 0.95,
+        "block_below": 0.82,
+    },
+    "regulatory": {
+        "minimum_score": 0.92,
+        "review_below": 0.96,
+        "block_below": 0.85,
+    },
+    "legal": {
+        "minimum_score": 0.93,
+        "review_below": 0.97,
+        "block_below": 0.86,
+    },
+}
+
 
 @dataclass(frozen=True)
 class PairQualityScore:
@@ -16,6 +57,104 @@ class PairQualityScore:
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
+
+
+def phase27_quality_evidence_requirements() -> dict[str, object]:
+    """Describe local QE evidence and the missing gates for BHS 100.
+
+    This is intentionally an evidence contract, not a production claim. The
+    current scorer is a deterministic local heuristic for skeleton workflows.
+    """
+
+    return {
+        "schema_version": "phase27-quality-evidence-v1",
+        "scope": "local_offline_evidence_contract",
+        "production_or_live_evidence_claimed": False,
+        "current_heuristic": {
+            "provider_id": "deterministic_local_qe",
+            "description": (
+                "Scores character-set Jaccard overlap and normalized length "
+                "ratio; it is deterministic and bounded, but it is not a "
+                "semantic QE model."
+            ),
+            "signals": {
+                "character_jaccard": {
+                    "weight": 0.35,
+                    "meaning": "case-folded non-whitespace character set overlap",
+                },
+                "length_ratio": {
+                    "weight": 0.65,
+                    "meaning": "shorter normalized character length divided by longer",
+                },
+            },
+            "quality_class_bands": {
+                "high": {"minimum_score": 0.85},
+                "review": {"minimum_score": 0.65, "maximum_score_exclusive": 0.85},
+                "low": {"maximum_score_exclusive": 0.65},
+            },
+            "known_limitations": [
+                "does not evaluate semantic adequacy",
+                "does not evaluate terminology correctness",
+                "does not evaluate document-class risk",
+                "can reward same-length mistranslations",
+            ],
+        },
+        "approved_qe_provider_model_required": {
+            "required": True,
+            "expected_fields": [
+                "provider_id",
+                "model_id",
+                "model_version",
+                "approval_status",
+                "approval_authority",
+                "license",
+                "intended_language_pairs",
+                "supported_document_classes",
+                "calibration_summary_ref",
+                "quality_evidence_ref",
+            ],
+            "approved_status_values": ["approved"],
+        },
+        "benchmark_artifact_required": {
+            "required": True,
+            "expected_fields": [
+                "artifact_ref",
+                "corpus_id",
+                "corpus_version",
+                "language_pairs",
+                "document_classes",
+                "reference_translation_policy",
+                "metric_set",
+                "sample_count",
+                "acceptance_thresholds_ref",
+                "run_id",
+                "created_at",
+            ],
+            "minimum_metric_set": [
+                "segment_score_distribution",
+                "below_threshold_count",
+                "document_class_breakdown",
+                "human_review_disagreement_rate",
+            ],
+        },
+        "document_class_thresholds": DOCUMENT_CLASS_THRESHOLDS,
+        "quality_report_schema": {
+            "required_fields": list(QUALITY_REPORT_SCHEMA_FIELDS),
+            "score_range": {"minimum": 0.0, "maximum": 1.0},
+            "quality_class_values": ["high", "review", "low", "blocked"],
+            "threshold_expectation": (
+                "Each report must bind score decisions to the configured "
+                "document-class thresholds."
+            ),
+        },
+        "remaining_blockers_for_bhs_100": [
+            "approved QE provider/model evidence is not attached",
+            "benchmark artifact with representative corpus results is not attached",
+            "document-class thresholds are requirements only, not validated policy",
+            "quality report artifact conforming to this schema is not attached",
+            "BHS 100 requires production/live evidence; this helper claims local evidence only",
+        ],
+    }
 
 
 def score_translation_pair(

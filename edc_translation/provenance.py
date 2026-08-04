@@ -20,6 +20,25 @@ REQUIRED_SUPPLY_CHAIN_FIELDS = (
     "intoto_attestation_sha256",
     "sbom_sha256",
 )
+MODEL_CACHE_RECIPE_MANIFEST_FIELDS = (
+    "manifest_version",
+    "artifacts",
+)
+MODEL_CACHE_RECIPE_ARTIFACT_FIELDS = (
+    "artifact_id",
+    "source_model_id",
+    "revision",
+    "download_command",
+    "hash_sha256",
+    "license",
+    "cache_path",
+    "ignored_because",
+    "verification_command",
+)
+MODEL_CACHE_RECIPE_PATCH_FIELDS = (
+    "path",
+    "applied_after_revision",
+)
 
 _SHA256_HEX_LENGTH = 64
 _UNLOADED_WEIGHT_SENTINELS = {"not_loaded", "n/a", "unknown"}
@@ -51,6 +70,82 @@ class ModelProvenance:
 
     def to_dict(self) -> dict[str, str]:
         return dataclasses.asdict(self)
+
+
+def model_cache_provenance_recipe_requirements() -> dict[str, Any]:
+    """Describe offline evidence required for a model cache recipe.
+
+    This helper is intentionally descriptive. It does not assert that the
+    current checkout has production/live model evidence; callers can use it
+    to render docs, checklists, or scorecard notes without coupling to
+    network access or local model downloads.
+    """
+
+    return {
+        "scope": "local_offline_evidence_contract",
+        "production_or_live_evidence_claimed": False,
+        "manifest": {
+            "required_fields": list(MODEL_CACHE_RECIPE_MANIFEST_FIELDS),
+            "schema_version": "v3.5",
+            "artifact_required_fields": list(
+                MODEL_CACHE_RECIPE_ARTIFACT_FIELDS
+            ),
+            "patch_required_fields": list(MODEL_CACHE_RECIPE_PATCH_FIELDS),
+        },
+        "checksums": {
+            "required": True,
+            "field": "hash_sha256",
+            "format": "lowercase 64-character SHA-256 hex digest",
+            "verification": (
+                "verification_command must print deterministic bytes digest "
+                "that can be compared with hash_sha256"
+            ),
+        },
+        "license_chain": {
+            "required": True,
+            "field": "license",
+            "expectation": (
+                "per-artifact license must be recorded and cross-checkable "
+                "against acquisition evidence before BHS 100"
+            ),
+        },
+        "reproducibility_mode": {
+            "dry_run": (
+                "offline schema, patch-file, patch-step, and gitignore "
+                "boundary checks"
+            ),
+            "reproduce": (
+                "network/exec mode that materializes artifacts and compares "
+                "regenerated hashes; not claimed by this helper"
+            ),
+        },
+        "patch_log": {
+            "required_when": (
+                "ignored_because is mutated_local or download_command "
+                "contains a patch-step marker"
+            ),
+            "required_fields": list(MODEL_CACHE_RECIPE_PATCH_FIELDS),
+            "expectation": (
+                "patches must be checked-in unified diff files, not prose"
+            ),
+        },
+        "gitignore_cache_boundary": {
+            "required": True,
+            "expectation": (
+                "cache_path must be covered by a repo .gitignore entry so "
+                "the recipe explains an intentionally uncommitted artifact"
+            ),
+        },
+        "remaining_blockers_for_bhs_100": [
+            "approved model cache manifest is not committed as production "
+            "evidence",
+            "cache reproduction has not been run and committed with "
+            "regenerated hash evidence",
+            "license chain has not been approved against acquisition "
+            "evidence",
+            "no live or production model download/runtime proof is claimed",
+        ],
+    }
 
 
 def load_model_provenance_from_dir(

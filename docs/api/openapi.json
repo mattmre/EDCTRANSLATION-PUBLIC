@@ -1,0 +1,3561 @@
+{
+  "components": {
+    "schemas": {
+      "GlossaryApprovalRequest": {
+        "description": "Optional CAS body for glossary approve/revoke.\n\nExisting clients may omit the body entirely. When ``expected_version`` is\nsupplied, a stale head maps to HTTP 409.",
+        "properties": {
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          }
+        },
+        "title": "GlossaryApprovalRequest",
+        "type": "object"
+      },
+      "GlossaryWriteRequest": {
+        "description": "Typed POST body for create-only and privileged glossary upsert.\n\n``name`` may be omitted and then defaults to the validated ``glossary_id``.\nA supplied ``name`` must itself be stripped and non-empty. ``approved`` may\nbe present for client compatibility but never self-approves on this path;\napproval remains a separate policy-authorized endpoint.",
+        "properties": {
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "entries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Entries",
+            "type": "object"
+          },
+          "glossary_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Glossary Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "source_language": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Source Language",
+            "type": "string"
+          },
+          "target_language": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Target Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "glossary_id",
+          "source_language",
+          "target_language"
+        ],
+        "title": "GlossaryWriteRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JobCorrectionRequest": {
+        "properties": {
+          "action": {
+            "enum": [
+              "retry",
+              "requeue",
+              "skip",
+              "force_fail",
+              "edit_checkpoint"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "reason": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "reason"
+        ],
+        "title": "JobCorrectionRequest",
+        "type": "object"
+      },
+      "JobPriorityRequest": {
+        "properties": {
+          "priority": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "job",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "priority"
+        ],
+        "title": "JobPriorityRequest",
+        "type": "object"
+      },
+      "JobResumeRequest": {
+        "properties": {
+          "checkpoint": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "JobResumeRequest",
+        "type": "object"
+      },
+      "LiveSmokeRequest": {
+        "properties": {
+          "max_tokens": {
+            "default": 64,
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "provider_id": {
+            "default": "local_openai_compat",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "source_language": {
+            "default": "auto",
+            "title": "Source Language",
+            "type": "string"
+          },
+          "target_language": {
+            "default": "fr",
+            "title": "Target Language",
+            "type": "string"
+          },
+          "text": {
+            "default": "Translate this sentence.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "LiveSmokeRequest",
+        "type": "object"
+      },
+      "ModelLifecycleRequest": {
+        "properties": {
+          "action": {
+            "enum": [
+              "approve",
+              "activate",
+              "revoke",
+              "reactivate"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "expected_version",
+          "reference",
+          "reason"
+        ],
+        "title": "ModelLifecycleRequest",
+        "type": "object"
+      },
+      "ModelRollbackRequest": {
+        "properties": {
+          "active_model_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Active Model Id",
+            "type": "string"
+          },
+          "expected_active_version": {
+            "minimum": 0.0,
+            "title": "Expected Active Version",
+            "type": "integer"
+          },
+          "expected_rollback_version": {
+            "minimum": 0.0,
+            "title": "Expected Rollback Version",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "rollback_model_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Rollback Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "active_model_id",
+          "rollback_model_id",
+          "expected_active_version",
+          "expected_rollback_version",
+          "reference",
+          "reason"
+        ],
+        "title": "ModelRollbackRequest",
+        "type": "object"
+      },
+      "ReviewDecisionKind": {
+        "enum": [
+          "needs_review",
+          "approved",
+          "rejected",
+          "changes_requested",
+          "certified",
+          "certification_revoked"
+        ],
+        "title": "ReviewDecisionKind",
+        "type": "string"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/ReviewDecisionKind"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "reviewer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ReviewRequest",
+        "type": "object"
+      },
+      "ScorePairRequest": {
+        "properties": {
+          "source_language": {
+            "default": "auto",
+            "title": "Source Language",
+            "type": "string"
+          },
+          "source_text": {
+            "title": "Source Text",
+            "type": "string"
+          },
+          "target_language": {
+            "default": "und",
+            "title": "Target Language",
+            "type": "string"
+          },
+          "translated_text": {
+            "title": "Translated Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_text",
+          "translated_text"
+        ],
+        "title": "ScorePairRequest",
+        "type": "object"
+      },
+      "SessionLoginRequest": {
+        "description": "Exchange a supported access token for an httpOnly browser session cookie.",
+        "properties": {
+          "token": {
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SessionLoginRequest",
+        "type": "object"
+      },
+      "TextFileBatchLogSaveRequest": {
+        "properties": {
+          "log_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Path"
+          }
+        },
+        "title": "TextFileBatchLogSaveRequest",
+        "type": "object"
+      },
+      "TextFileBatchRequest": {
+        "properties": {
+          "allow_nc_licensed": {
+            "default": false,
+            "title": "Allow Nc Licensed",
+            "type": "boolean"
+          },
+          "certified": {
+            "default": false,
+            "title": "Certified",
+            "type": "boolean"
+          },
+          "continue_on_error": {
+            "default": true,
+            "title": "Continue On Error",
+            "type": "boolean"
+          },
+          "file_extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "File Extensions",
+            "type": "array"
+          },
+          "glossary_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Glossary ids to apply. Omit or null to use tenant policy.glossary_ids; send [] to apply no glossaries (does not fall back to policy defaults).",
+            "title": "Glossary Ids"
+          },
+          "input_encoding": {
+            "default": "auto",
+            "title": "Input Encoding",
+            "type": "string"
+          },
+          "instruction_set_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction Set Id"
+          },
+          "output_dir": {
+            "minLength": 1,
+            "title": "Output Dir",
+            "type": "string"
+          },
+          "output_encoding": {
+            "default": "utf-8",
+            "title": "Output Encoding",
+            "type": "string"
+          },
+          "provider_id": {
+            "default": "deterministic_ci",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "recursive": {
+            "default": true,
+            "title": "Recursive",
+            "type": "boolean"
+          },
+          "source_language": {
+            "default": "auto",
+            "minLength": 1,
+            "title": "Source Language",
+            "type": "string"
+          },
+          "source_path": {
+            "minLength": 1,
+            "title": "Source Path",
+            "type": "string"
+          },
+          "target_language": {
+            "minLength": 1,
+            "title": "Target Language",
+            "type": "string"
+          },
+          "tenant_id": {
+            "default": "standalone",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "write_manifest": {
+            "default": true,
+            "title": "Write Manifest",
+            "type": "boolean"
+          },
+          "write_translation_bundles": {
+            "default": true,
+            "title": "Write Translation Bundles",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_path",
+          "output_dir",
+          "target_language"
+        ],
+        "title": "TextFileBatchRequest",
+        "type": "object"
+      },
+      "TranslateBundleRequest": {
+        "properties": {
+          "allow_nc_licensed": {
+            "default": false,
+            "title": "Allow Nc Licensed",
+            "type": "boolean"
+          },
+          "certified": {
+            "default": false,
+            "title": "Certified",
+            "type": "boolean"
+          },
+          "document_bundle": {
+            "additionalProperties": true,
+            "title": "Document Bundle",
+            "type": "object"
+          },
+          "glossary_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Glossary ids to apply. Omit or null to use tenant policy.glossary_ids; send [] to apply no glossaries (does not fall back to policy defaults).",
+            "title": "Glossary Ids"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "instruction_set_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction Set Id"
+          },
+          "provider_id": {
+            "default": "passthrough",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "target_language": {
+            "minLength": 1,
+            "title": "Target Language",
+            "type": "string"
+          },
+          "tenant_id": {
+            "default": "standalone",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_bundle",
+          "target_language"
+        ],
+        "title": "TranslateBundleRequest",
+        "type": "object"
+      },
+      "TranslateTextRequest": {
+        "properties": {
+          "allow_nc_licensed": {
+            "default": false,
+            "title": "Allow Nc Licensed",
+            "type": "boolean"
+          },
+          "certified": {
+            "default": false,
+            "title": "Certified",
+            "type": "boolean"
+          },
+          "glossary_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Glossary ids to apply. Omit or null to use tenant policy.glossary_ids; send [] to apply no glossaries (does not fall back to policy defaults).",
+            "title": "Glossary Ids"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "instruction_set_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction Set Id"
+          },
+          "provider_id": {
+            "default": "passthrough",
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "source_language": {
+            "default": "auto",
+            "minLength": 1,
+            "title": "Source Language",
+            "type": "string"
+          },
+          "source_name": {
+            "default": "raw-text.txt",
+            "title": "Source Name",
+            "type": "string"
+          },
+          "target_language": {
+            "minLength": 1,
+            "title": "Target Language",
+            "type": "string"
+          },
+          "tenant_id": {
+            "default": "standalone",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "target_language"
+        ],
+        "title": "TranslateTextRequest",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "description": "Bearer API/session/OIDC access token when a protected auth mode is enabled (including EDC_AUTH_MODE=oidc). Local-only modes are rejected outside local/dev/test.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "sessionCookie": {
+        "description": "Purpose-bound browser session cookie. Unsafe cookie-channel requests also require the runtime CSRF/origin checks.",
+        "in": "cookie",
+        "name": "edc_session",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "EDC_TRANSLATION",
+    "version": "1.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/admin/login": {
+      "get": {
+        "description": "Serve the public browser-session bootstrap without exposing admin data.",
+        "operationId": "admin_login_page_admin_login_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [],
+        "summary": "Admin Login Page"
+      }
+    },
+    "/api/v1/translation/admin": {
+      "get": {
+        "operationId": "admin_page_api_v1_translation_admin_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Admin Page"
+      }
+    },
+    "/api/v1/translation/bhs/evidence-status": {
+      "get": {
+        "operationId": "bhs_status_api_v1_translation_bhs_evidence_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Bhs Status Api V1 Translation Bhs Evidence Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Bhs Status"
+      }
+    },
+    "/api/v1/translation/bundles": {
+      "post": {
+        "operationId": "translate_bundle_api_v1_translation_bundles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateBundleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translate Bundle Api V1 Translation Bundles Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translate Bundle"
+      }
+    },
+    "/api/v1/translation/custody/validate": {
+      "post": {
+        "operationId": "validate_custody_api_v1_translation_custody_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Validate Custody Api V1 Translation Custody Validate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Validate Custody"
+      }
+    },
+    "/api/v1/translation/engines": {
+      "get": {
+        "operationId": "list_engines_api_v1_translation_engines_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_routing_diagnostics",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Routing Diagnostics",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_language",
+            "required": false,
+            "schema": {
+              "default": "und",
+              "title": "Source Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_language",
+            "required": false,
+            "schema": {
+              "default": "und",
+              "title": "Target Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "allow_nc_licensed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Allow Nc Licensed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Engines Api V1 Translation Engines Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List Engines"
+      }
+    },
+    "/api/v1/translation/env-discovery": {
+      "get": {
+        "description": "Discover env file variable *names* under an allowlisted root (FE005).\n\nResponse shape must distinguish:\n- allowlist unconfigured \u2192 configured=false (not a success-shaped empty list)\n- configured but root denied \u2192 HTTP 403\n- configured and allowed \u2192 configured=true with env_files (may be empty)",
+        "operationId": "env_discovery_api_v1_translation_env_discovery_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "root",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Root",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Env Discovery Api V1 Translation Env Discovery Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Env Discovery"
+      }
+    },
+    "/api/v1/translation/files/batch": {
+      "get": {
+        "operationId": "text_file_batch_jobs_api_v1_translation_files_batch_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Text File Batch Jobs Api V1 Translation Files Batch Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "TextFileBatch is a local-only capability."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Text File Batch Jobs"
+      },
+      "post": {
+        "operationId": "submit_file_batch_api_v1_translation_files_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextFileBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit File Batch Api V1 Translation Files Batch Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Process-local TextFileBatch is unavailable outside local/dev/test."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Submit File Batch"
+      }
+    },
+    "/api/v1/translation/files/batch/{job_id}": {
+      "get": {
+        "operationId": "text_file_batch_status_api_v1_translation_files_batch__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Text File Batch Status Api V1 Translation Files Batch  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "TextFileBatch is a local-only capability."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Text File Batch Status"
+      }
+    },
+    "/api/v1/translation/files/batch/{job_id}/logs": {
+      "get": {
+        "operationId": "text_file_batch_logs_api_v1_translation_files_batch__job_id__logs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Text File Batch Logs Api V1 Translation Files Batch  Job Id  Logs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "TextFileBatch is a local-only capability."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Text File Batch Logs"
+      }
+    },
+    "/api/v1/translation/files/batch/{job_id}/logs/save": {
+      "post": {
+        "operationId": "save_text_file_batch_log_endpoint_api_v1_translation_files_batch__job_id__logs_save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextFileBatchLogSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Save Text File Batch Log Endpoint Api V1 Translation Files Batch  Job Id  Logs Save Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "TextFileBatch is a local-only capability."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Save Text File Batch Log Endpoint"
+      }
+    },
+    "/api/v1/translation/files/batch/{job_id}/logs/text": {
+      "get": {
+        "operationId": "text_file_batch_log_text_api_v1_translation_files_batch__job_id__logs_text_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "TextFileBatch is a local-only capability."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Text File Batch Log Text"
+      }
+    },
+    "/api/v1/translation/files/batch/{job_id}/outputs": {
+      "get": {
+        "operationId": "text_file_batch_outputs_api_v1_translation_files_batch__job_id__outputs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Text File Batch Outputs Api V1 Translation Files Batch  Job Id  Outputs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "TextFileBatch is a local-only capability."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Text File Batch Outputs"
+      }
+    },
+    "/api/v1/translation/glossaries": {
+      "get": {
+        "operationId": "glossaries_api_v1_translation_glossaries_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Glossaries Api V1 Translation Glossaries Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Glossaries"
+      },
+      "post": {
+        "operationId": "post_glossary_api_v1_translation_glossaries_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GlossaryWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Glossary Api V1 Translation Glossaries Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Post Glossary"
+      }
+    },
+    "/api/v1/translation/glossaries/{glossary_id}": {
+      "delete": {
+        "operationId": "remove_glossary_api_v1_translation_glossaries__glossary_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "glossary_id",
+            "required": true,
+            "schema": {
+              "title": "Glossary Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remove Glossary"
+      },
+      "get": {
+        "operationId": "glossary_api_v1_translation_glossaries__glossary_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "glossary_id",
+            "required": true,
+            "schema": {
+              "title": "Glossary Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Glossary Api V1 Translation Glossaries  Glossary Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Glossary"
+      }
+    },
+    "/api/v1/translation/glossaries/{glossary_id}/approve": {
+      "post": {
+        "operationId": "approve_glossary_api_v1_translation_glossaries__glossary_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "glossary_id",
+            "required": true,
+            "schema": {
+              "title": "Glossary Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GlossaryApprovalRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Glossary Api V1 Translation Glossaries  Glossary Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Approve Glossary"
+      }
+    },
+    "/api/v1/translation/glossaries/{glossary_id}/revoke": {
+      "post": {
+        "operationId": "revoke_glossary_api_v1_translation_glossaries__glossary_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "glossary_id",
+            "required": true,
+            "schema": {
+              "title": "Glossary Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GlossaryApprovalRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Revoke Glossary Api V1 Translation Glossaries  Glossary Id  Revoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Revoke Glossary"
+      }
+    },
+    "/api/v1/translation/hardware-profiles": {
+      "get": {
+        "description": "List modular hardware profiles for admin/tuning (machine landing knobs).",
+        "operationId": "hardware_profiles_api_v1_translation_hardware_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Hardware Profiles Api V1 Translation Hardware Profiles Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Hardware Profiles"
+      }
+    },
+    "/api/v1/translation/hardware-profiles/recommend": {
+      "get": {
+        "description": "Recommend a profile for the current host or injected inventory facts.",
+        "operationId": "hardware_profile_recommend_api_v1_translation_hardware_profiles_recommend_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "intent",
+            "required": false,
+            "schema": {
+              "default": "solo",
+              "title": "Intent",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "override_profile_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Override Profile Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cpu_count",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cpu Count"
+            }
+          },
+          {
+            "in": "query",
+            "name": "memory_mb",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Memory Mb"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gpu_count",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gpu Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Hardware Profile Recommend Api V1 Translation Hardware Profiles Recommend Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Hardware Profile Recommend"
+      }
+    },
+    "/api/v1/translation/instruction-sets": {
+      "get": {
+        "operationId": "instruction_sets_api_v1_translation_instruction_sets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Instruction Sets Api V1 Translation Instruction Sets Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Instruction Sets"
+      },
+      "post": {
+        "operationId": "post_instruction_set_api_v1_translation_instruction_sets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Instruction Set Api V1 Translation Instruction Sets Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Post Instruction Set"
+      }
+    },
+    "/api/v1/translation/jobs": {
+      "get": {
+        "operationId": "translation_jobs_api_v1_translation_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Jobs Api V1 Translation Jobs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Jobs"
+      },
+      "post": {
+        "operationId": "submit_translation_job_api_v1_translation_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateBundleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Translation Job Api V1 Translation Jobs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Submit Translation Job"
+      }
+    },
+    "/api/v1/translation/jobs/text": {
+      "post": {
+        "operationId": "submit_text_translation_job_api_v1_translation_jobs_text_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranslateTextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Text Translation Job Api V1 Translation Jobs Text Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Submit Text Translation Job"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}": {
+      "get": {
+        "operationId": "translation_job_status_api_v1_translation_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Status Api V1 Translation Jobs  Job Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Status"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/bundle": {
+      "get": {
+        "operationId": "translation_job_bundle_api_v1_translation_jobs__job_id__bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Bundle Api V1 Translation Jobs  Job Id  Bundle Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Bundle"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/certification": {
+      "get": {
+        "operationId": "certification_projection_api_v1_translation_jobs__job_id__certification_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Certification Projection Api V1 Translation Jobs  Job Id  Certification Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Certification Projection"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/consumption": {
+      "get": {
+        "operationId": "translation_job_consumption_api_v1_translation_jobs__job_id__consumption_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Consumption Api V1 Translation Jobs  Job Id  Consumption Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Consumption"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/correct": {
+      "post": {
+        "operationId": "translation_job_correct_api_v1_translation_jobs__job_id__correct_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCorrectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Correct Api V1 Translation Jobs  Job Id  Correct Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Correct"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/evidence": {
+      "get": {
+        "operationId": "translation_job_evidence_api_v1_translation_jobs__job_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Evidence Api V1 Translation Jobs  Job Id  Evidence Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Evidence"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/hang": {
+      "get": {
+        "operationId": "translation_job_hang_api_v1_translation_jobs__job_id__hang_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window_seconds",
+            "required": false,
+            "schema": {
+              "default": 300.0,
+              "title": "Window Seconds",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Hang Api V1 Translation Jobs  Job Id  Hang Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Hang"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/priority": {
+      "post": {
+        "operationId": "translation_job_set_priority_api_v1_translation_jobs__job_id__priority_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobPriorityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Set Priority Api V1 Translation Jobs  Job Id  Priority Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Set Priority"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/resume": {
+      "post": {
+        "operationId": "translation_job_resume_api_v1_translation_jobs__job_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobResumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Translation Job Resume Api V1 Translation Jobs  Job Id  Resume Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Translation Job Resume"
+      }
+    },
+    "/api/v1/translation/jobs/{job_id}/reviews": {
+      "post": {
+        "operationId": "post_review_api_v1_translation_jobs__job_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Review Api V1 Translation Jobs  Job Id  Reviews Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Post Review"
+      }
+    },
+    "/api/v1/translation/languages": {
+      "get": {
+        "operationId": "languages_api_v1_translation_languages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Languages Api V1 Translation Languages Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Languages"
+      }
+    },
+    "/api/v1/translation/live-smoke": {
+      "post": {
+        "operationId": "live_smoke_api_v1_translation_live_smoke_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveSmokeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Live Smoke Api V1 Translation Live Smoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Live Smoke"
+      }
+    },
+    "/api/v1/translation/local-model-ranking": {
+      "get": {
+        "operationId": "local_ranking_api_v1_translation_local_model_ranking_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "title": "Source Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_language",
+            "required": false,
+            "schema": {
+              "default": "fr",
+              "title": "Target Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "default": "Translate this sentence.",
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_tokens",
+            "required": false,
+            "schema": {
+              "default": 64,
+              "title": "Max Tokens",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_models",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "title": "Max Models",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Local Ranking Api V1 Translation Local Model Ranking Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Local Ranking"
+      }
+    },
+    "/api/v1/translation/models": {
+      "get": {
+        "operationId": "model_statuses_api_v1_translation_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Model Statuses Api V1 Translation Models Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Model Statuses"
+      }
+    },
+    "/api/v1/translation/models/lifecycle/rollback": {
+      "post": {
+        "operationId": "rollback_active_model_api_v1_translation_models_lifecycle_rollback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelRollbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rollback Active Model Api V1 Translation Models Lifecycle Rollback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Rollback Active Model"
+      }
+    },
+    "/api/v1/translation/models/validate": {
+      "post": {
+        "operationId": "validate_model_api_v1_translation_models_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Validate Model Api V1 Translation Models Validate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Validate Model"
+      }
+    },
+    "/api/v1/translation/models/{model_id}/lifecycle": {
+      "post": {
+        "operationId": "update_model_lifecycle_api_v1_translation_models__model_id__lifecycle_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelLifecycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Model Lifecycle Api V1 Translation Models  Model Id  Lifecycle Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Update Model Lifecycle"
+      }
+    },
+    "/api/v1/translation/models/{model_id}/lifecycle/transitions": {
+      "get": {
+        "operationId": "model_lifecycle_transitions_api_v1_translation_models__model_id__lifecycle_transitions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Model Lifecycle Transitions Api V1 Translation Models  Model Id  Lifecycle Transitions Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Model Lifecycle Transitions"
+      }
+    },
+    "/api/v1/translation/openapi-summary": {
+      "get": {
+        "operationId": "openapi_summary_api_v1_translation_openapi_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Openapi Summary Api V1 Translation Openapi Summary Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Openapi Summary"
+      }
+    },
+    "/api/v1/translation/readiness/auto-route": {
+      "get": {
+        "operationId": "auto_route_readiness_api_v1_translation_readiness_auto_route_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "title": "Source Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_language",
+            "required": false,
+            "schema": {
+              "default": "fr",
+              "title": "Target Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "allow_nc_licensed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Allow Nc Licensed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Auto Route Readiness Api V1 Translation Readiness Auto Route Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Auto Route Readiness"
+      }
+    },
+    "/api/v1/translation/reviews": {
+      "get": {
+        "operationId": "reviews_api_v1_translation_reviews_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "job_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reviews Api V1 Translation Reviews Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reviews"
+      }
+    },
+    "/api/v1/translation/routing/diagnostics": {
+      "get": {
+        "operationId": "routing_diagnostics_api_v1_translation_routing_diagnostics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_language",
+            "required": false,
+            "schema": {
+              "default": "und",
+              "title": "Source Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_language",
+            "required": false,
+            "schema": {
+              "default": "und",
+              "title": "Target Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "allow_nc_licensed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Allow Nc Licensed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Routing Diagnostics Api V1 Translation Routing Diagnostics Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Routing Diagnostics"
+      }
+    },
+    "/api/v1/translation/scale-policy": {
+      "get": {
+        "description": "Admin-visible multi-machine scale policy defaults (tuning surface).",
+        "operationId": "scale_policy_defaults_api_v1_translation_scale_policy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Scale Policy Defaults Api V1 Translation Scale Policy Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Scale Policy Defaults"
+      }
+    },
+    "/api/v1/translation/score-pair": {
+      "post": {
+        "operationId": "score_translation_pair_api_v1_translation_score_pair_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScorePairRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Score Translation Pair Api V1 Translation Score Pair Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Score Translation Pair"
+      }
+    },
+    "/api/v1/translation/session": {
+      "delete": {
+        "operationId": "clear_admin_session_api_v1_translation_session_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Clear Admin Session Api V1 Translation Session Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [],
+        "summary": "Clear Admin Session"
+      },
+      "get": {
+        "description": "Return the browser session identity without exposing its token.",
+        "operationId": "get_admin_session_api_v1_translation_session_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Admin Session Api V1 Translation Session Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Get Admin Session"
+      },
+      "post": {
+        "description": "Set a browser session cookie from a presented bearer token.\n\nBrowsers call this once, then send ``credentials: include`` instead of\npasting Authorization on every fetch. ``standalone_jwt`` access tokens are\nvalidated with the same resolution path as middleware before the cookie is\nset. Disabled auth accepts any non-empty token for local use. Static auth is\nbearer-only because its middleware does not accept browser session cookies.",
+        "operationId": "create_admin_session_api_v1_translation_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Admin Session Api V1 Translation Session Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [],
+        "summary": "Create Admin Session"
+      }
+    },
+    "/api/v1/translation/tenant-policy/{tenant_id}": {
+      "get": {
+        "operationId": "tenant_policy_api_v1_translation_tenant_policy__tenant_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Tenant Policy Api V1 Translation Tenant Policy  Tenant Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Tenant Policy"
+      },
+      "put": {
+        "operationId": "put_tenant_policy_api_v1_translation_tenant_policy__tenant_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Tenant Policy Api V1 Translation Tenant Policy  Tenant Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Put Tenant Policy"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [],
+        "summary": "Health"
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [],
+        "summary": "Healthz"
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Readyz Readyz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [],
+        "summary": "Readyz"
+      }
+    }
+  }
+}

@@ -9,10 +9,28 @@ platform:
 
 auth:
   mode: disabled
+  # Comma-separated absolute origins allowed to use the browser session cookie.
+  # Required outside local/dev/test (for example, https://translate.example.com).
+  browserTrustedOrigins: ""
   existingSecret: ""
   jwtSecretKey: jwt-secret
-  ldapBindDnKey: ldap-bind-dn
-  ldapBindPasswordKey: ldap-bind-password
+  staticApiTokenHashKey: static-api-token-hash
+  # This escape is only for offline Helm lint/template of the production
+  # topology. It requires platform.environment=offline-render-nonproof and can
+  # never satisfy production or approved-staging evidence.
+  offlineRenderNonProof: false
+  externalIdentity:
+    decisionStatus: pending
+    option: ""
+    decisionRecordRef: ""
+    decisionRecordSha256: ""
+    mappingRef: ""
+    mappingSha256: ""
+    dependencyLicenseApprovalRef: ""
+    dependencyLicenseApprovalSha256: ""
+    dependencyLicenseApprovalStatus: pending
+    dependencyLicenseApprovedBy: ""
+    dependencyLicenseApprovalAuthority: ""
 
 secretManager:
   enabled: false
@@ -27,21 +45,69 @@ secretManager:
     jwtSecret:
       key: edc-translation/production/auth
       property: jwt-secret
-    ldapBindDn:
+    staticApiTokenHash:
       key: edc-translation/production/auth
-      property: ldap-bind-dn
-    ldapBindPassword:
-      key: edc-translation/production/auth
-      property: ldap-bind-password
+      property: static-api-token-hash
 
 image:
   repository: edc-translation
-  tag: "0.1.0"
+  tag: "1.2.0"
+  digest: ""
   pullPolicy: IfNotPresent
+  supplyChain:
+    sbomRef: ""
+    sbomSha256: ""
+    signatureRef: ""
+    signatureSha256: ""
+    vulnerabilityScanRef: ""
+    vulnerabilityScanSha256: ""
+    buildProvenanceRef: ""
 
 service:
   type: ClusterIP
   port: 8080
+
+observability:
+  metricsEnabled: false
+  metricsPort: 9090
+  scrapeAnnotations: true
+  jsonLogs: true
+  logLevel: INFO
+  trustCorrelationHeader: false
+
+# Process-local flood/size guards (API + MCP). Raise for trusted bulk ingest.
+# Prefer durable queue/batch for large corpora rather than unbounded HTTP loops.
+rateLimits:
+  submit:
+    perSource: 60
+    global: 240
+    concurrent: 32
+    windowSeconds: 60
+  request:
+    maxBodyBytes: 1048576
+    maxConcurrentRequests: 64
+    bodyReadTimeoutSeconds: 30
+  authAttempt:
+    perSource: 20
+    global: 100
+    concurrent: 32
+    windowSeconds: 60
+  sessionLogin:
+    perSource: 5
+    global: 20
+    concurrent: 2
+    windowSeconds: 60
+  mcp:
+    windowSeconds: 60
+    attemptPerSource: 60
+    attemptGlobal: 240
+    attemptConcurrent: 32
+    execPerSource: 30
+    execGlobal: 120
+    toolTimeoutSeconds: 30
+    toolWorkers: 8
+    auditWorkers: 4
+    auditTimeoutSeconds: 2
 
 serviceAccount:
   create: true
@@ -59,14 +125,78 @@ worker:
   command:
     - edc-translation-worker
   queueBackend: local
+  kafka:
+    topic: translation-jobs
+    consumerGroup: edc-translation-workers
+  healthPort: 8082
   resources: {}
+
+# Drain-safe scale-in / rolling update controls for model-executing workloads.
+# terminationGracePeriodSeconds should cover worst-case job duration + buffer.
+# When keda.enabled=true, worker Deployment omits static replicas so KEDA owns scale.
+drain:
+  enabled: true
+  terminationGracePeriodSeconds: 960
+  preStopSleepSeconds: 15
+  # Align with worker lease TTL defaults (seconds).
+  leaseTtlSeconds: 900
+  leaseHeartbeatSeconds: 300
+  processingDeadlineSeconds: 900
+  reapIntervalSeconds: 30
+  podDisruptionBudget:
+    enabled: true
+    # Prefer minAvailable for GPU workers so at least one pod can finish work.
+    minAvailable: 1
+    maxUnavailable: null
+
+# Dense-GPU / DGX Spark-class footprint budgets (E1–E4). Enforced via ResourceQuota
+# when footprint.enabled=true. share mode is conservative for coexistence.
+footprint:
+  enabled: false
+  mode: share  # share | dedicated
+  maxCpu: "4"
+  maxMemory: 16Gi
+  maxGpu: "1"
+  maxPods: "20"
+  # Soft documentation for operators; maxLoadedModels still comes from gpuProfile.
+  maxLoadedModelsCap: 1
+
+dataPlane:
+  outboxPublisher:
+    enabled: false
+    replicaCount: 1
+    batchSize: 100
+    idleSeconds: 1
+    healthPort: 8091
+    resources: {}
+  resultConsumer:
+    enabled: false
+    replicaCount: 1
+    pollTimeoutMs: 1000
+    healthPort: 8092
+    resources: {}
+  segmentWorker:
+    enabled: false
+    replicaCount: 1
+    spansPerSegment: 1
+    pollTimeoutMs: 1000
+    healthPort: 8093
+    topic: translation-segments
+    consumerGroup: edc-translation-segment-workers
+    resources: {}
 
 mcp:
   enabled: false
   replicaCount: 0
   runtimeHttpServerVerified: false
+  # Exact Origin allowlist for streamable HTTP MCP (EDC_MCP_ALLOWED_ORIGINS).
+  # Prefer this list when non-empty; otherwise MCP falls back to
+  # auth.browserTrustedOrigins. Production topology requires a non-empty source.
+  allowedOrigins: []
   command:
     - edc-translation-mcp-http
+    - --host
+    - 0.0.0.0
   service:
     type: ClusterIP
     port: 8081
@@ -76,6 +206,13 @@ modelCache:
   enabled: false
   existingClaim: ""
   mountPath: /models
+
+modelTrust:
+  enabled: false
+  existingSecret: ""
+  manifestKey: model-trust.json
+  digestKey: model-trust.sha256
+  mountPath: /etc/edc-translation/model-trust
 
 gpuProfile:
   selected: local-cpu
@@ -128,7 +265,7 @@ resources:
 
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 10001
+  runAsUser: 65532
   seccompProfile:
     type: RuntimeDefault
 
@@ -165,6 +302,8 @@ keda:
   cooldownPeriod: 300
   minReplicaCount: 1
   maxReplicaCount: 4
+  # Scale-down stabilization reduces thrash and mid-job scale-in risk.
+  scaleDownStabilizationWindowSeconds: 300
   kafka:
     bootstrapServers: ""
     topic: translation-jobs
@@ -181,7 +320,7 @@ cnpg:
   enabled: false
   clusterName: edc-translation-postgres
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  imageName: ghcr.io/cloudnative-pg/postgresql:16@sha256:51e1f280076dd6eafd4e2ccc16edbeb8cb62c9b2623e79ed0609965151e79bd6
   database: edc_translation
   owner: edc_translation
   storage:
@@ -193,10 +332,30 @@ cnpg:
     poolMode: transaction
   backups:
     enabled: true
+    # CloudNativePG defaults to barmanObjectStore when omitted. Keep this
+    # explicit so a chart cannot report scheduled backups without a configured
+    # backend. volumeSnapshot requires a CSI VolumeSnapshotClass in the target
+    # cluster; barmanObjectStore/plugin require their corresponding CNPG config.
+    method: volumeSnapshot
+    volumeSnapshot:
+      className: edc-translation-postgres-snapshots
+      walClassName: ""
+      # Offline Helm rendering cannot query cluster discovery or resources.
+      # Set only for lint/template validation; never for a live install.
+      offlineRenderValidation: false
     immediate: false
     immediateName: edc-translation-postgres-manual
     schedule: "0 0 3 * * *"
-    retentionPolicy: "30d"
+  restoreDrill:
+    # Opt in per drill. The restored cluster is isolated from application
+    # services and never replaces the primary cluster automatically.
+    enabled: false
+    clusterName: edc-translation-postgres-restore
+    backupName: ""
+    instances: 1
+    storage:
+      size: 50Gi
+      storageClass: ""
 
 strimzi:
   enabled: false
@@ -222,7 +381,7 @@ strimzi:
     translation-results:
       partitions: 12
       replicas: 3
-    translation-dead-letter:
+    translation-dlq:
       partitions: 3
       replicas: 3
 
@@ -236,11 +395,17 @@ strimzi:
 # and POST /v1/chat/completions from inside its pod.
 # -----------------------------------------------------------------------------
 localLlm:
+  # Explicit opt-in for local provider calls. When true, the chart injects the
+  # EDC_TRANSLATION_LIVE_SMOKE=1 runtime gate into model-calling containers.
   enabled: false
-  baseUrl: "http://host.docker.internal:8081"
-  # Comma-separated model IDs (optional; empty => auto-discover via /v1/models).
-  # Example: "example-local-model,example-fallback-model"
+  baseUrl: ""
+  # Required when enabled. Comma-separated IDs must exactly match /v1/models;
+  # the chart intentionally supplies no default or approval claim.
   modelIds: ""
+  # Optional Bearer token. Keep the value in a Kubernetes Secret, never values.
+  apiKey:
+    existingSecret: ""
+    key: api-key
 
 # Host-to-pod name resolution and network tweaks for reaching host-bound services
 # (the 8081 model) from inside pods when host.docker.internal does not resolve
@@ -253,8 +418,7 @@ hostAccess:
   # Determine for your setup:
   #   docker network inspect bridge --format '{{ (index .IPAM.Config 0).Gateway }}'
   #   or from a debug pod: ip route show default
-  # Common values:
-  #   - "172.17.0.1" (docker bridge gateway, works from docker containers)
+  # Common value: the Docker bridge gateway shown by docker network inspect.
   #   - For kind on Docker Desktop/WSL: often the same or 192.168.65.x ; test with
   #     a temporary busybox pod + wget after setting.
   # Leave empty (with enabled=false) to rely on native resolution.

@@ -4,6 +4,9 @@
 
 # EDC Translation
 
+**Version 1.2.0** · **License: MIT** · Production BHS claimability remains
+operator-gated (`claimable_100` is not claimed from this tree alone).
+
 Contract-first translation services for eDiscovery, review, and structured document-processing pipelines.
 
 [![CI](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/actions/workflows/ci.yml/badge.svg)](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/actions/workflows/ci.yml)

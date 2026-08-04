@@ -1,14 +1,71 @@
-{{- if .Values.platform.production }}
-{{- if ne .Values.auth.mode "jwt_ldap" }}{{ fail "production profile requires auth.mode=jwt_ldap until OIDC/JWKS validation is implemented" }}{{- end }}
-{{- if not .Values.auth.existingSecret }}{{ fail "production profile requires auth.existingSecret with JWT/LDAP material" }}{{- end }}
+{{- $environment := .Values.platform.environment | default "local" -}}
+{{- $productionTopology := or .Values.platform.production (eq $environment "production") -}}
+{{- $offlineIdentityRender := .Values.auth.offlineRenderNonProof | default false -}}
+{{- $sha256Pattern := "^[a-fA-F0-9]{64}$" -}}
+{{- $identity := .Values.auth.externalIdentity -}}
+{{- $implementedExternalIdentityModes := dict -}}
+{{- $optionModes := dict "A_oidc" "oidc" "B_ldap" "ldap" "C_signed_proxy" "signed_proxy_jwt" -}}
+
+{{- if and $offlineIdentityRender (not .Values.platform.production) -}}
+{{- fail "auth.offlineRenderNonProof=true is only valid while linting/testing the production topology" -}}
+{{- end -}}
+{{- if and $offlineIdentityRender (ne $environment "offline-render-nonproof") -}}
+{{- fail "auth.offlineRenderNonProof=true requires platform.environment=offline-render-nonproof" -}}
+{{- end -}}
+{{- if and (eq $environment "offline-render-nonproof") (not $offlineIdentityRender) -}}
+{{- fail "platform.environment=offline-render-nonproof requires auth.offlineRenderNonProof=true" -}}
+{{- end -}}
+
+{{- if $productionTopology }}
+{{- if $offlineIdentityRender }}
+{{- if ne .Values.auth.mode "standalone_jwt" }}{{ fail "offline identity render requires auth.mode=standalone_jwt" }}{{- end }}
+{{- if not .Values.auth.existingSecret }}{{ fail "offline identity render requires auth.existingSecret for manifest shape validation" }}{{- end }}
+{{- else }}
+{{- if ne $environment "production" }}{{ fail "real production rendering requires platform.environment=production" }}{{- end }}
+{{- if ne $identity.decisionStatus "accepted" }}{{ fail "production profile requires auth.externalIdentity.decisionStatus=accepted" }}{{- end }}
+{{- if not (hasKey $optionModes $identity.option) }}{{ fail "production profile requires auth.externalIdentity.option=A_oidc, B_ldap, or C_signed_proxy" }}{{- end }}
+{{- if not $identity.decisionRecordRef }}{{ fail "production profile requires auth.externalIdentity.decisionRecordRef" }}{{- end }}
+{{- if not (regexMatch $sha256Pattern ($identity.decisionRecordSha256 | default "")) }}{{ fail "production profile requires a 64-hex auth.externalIdentity.decisionRecordSha256" }}{{- end }}
+{{- if not $identity.mappingRef }}{{ fail "production profile requires auth.externalIdentity.mappingRef" }}{{- end }}
+{{- if not (regexMatch $sha256Pattern ($identity.mappingSha256 | default "")) }}{{ fail "production profile requires a 64-hex auth.externalIdentity.mappingSha256" }}{{- end }}
+{{- if not $identity.dependencyLicenseApprovalRef }}{{ fail "production profile requires auth.externalIdentity.dependencyLicenseApprovalRef" }}{{- end }}
+{{- if not (regexMatch $sha256Pattern ($identity.dependencyLicenseApprovalSha256 | default "")) }}{{ fail "production profile requires a 64-hex auth.externalIdentity.dependencyLicenseApprovalSha256" }}{{- end }}
+{{- if ne $identity.dependencyLicenseApprovalStatus "approved" }}{{ fail "production profile requires auth.externalIdentity.dependencyLicenseApprovalStatus=approved" }}{{- end }}
+{{- if not $identity.dependencyLicenseApprovedBy }}{{ fail "production profile requires auth.externalIdentity.dependencyLicenseApprovedBy" }}{{- end }}
+{{- if not $identity.dependencyLicenseApprovalAuthority }}{{ fail "production profile requires auth.externalIdentity.dependencyLicenseApprovalAuthority" }}{{- end }}
+{{- if not (hasKey $implementedExternalIdentityModes .Values.auth.mode) }}{{ fail "production profile requires a supported implemented external identity auth.mode; none is implemented until ADR-0001 is accepted and completed" }}{{- end }}
+{{- if ne .Values.auth.mode (get $optionModes $identity.option) }}{{ fail "production auth.mode must match the accepted external identity option" }}{{- end }}
+{{- if not .Values.auth.existingSecret }}{{ fail "production profile requires auth.existingSecret for the selected external identity mode" }}{{- end }}
+{{- /* Immutable app image: real production (not offline lint) must pin a digest. */ -}}
+{{- $imageDigest := .Values.image.digest | default "" | trim -}}
+{{- if not $imageDigest }}{{ fail "production profile requires image.digest (immutable image pin; tag-only is not allowed)" }}{{- end }}
+{{- if not (or (hasPrefix "sha256:" $imageDigest) (regexMatch "^[a-fA-F0-9]{64}$" $imageDigest)) }}{{ fail "production profile requires image.digest as sha256:<hex> or 64-hex digest" }}{{- end }}
+{{- end }}
 {{- if not .Values.worker.enabled }}{{ fail "production profile requires worker.enabled=true" }}{{- end }}
 {{- if not .Values.worker.runtimeAdapterVerified }}{{ fail "production profile requires worker.runtimeAdapterVerified=true after a real queue adapter is deployed and tested" }}{{- end }}
+{{- if not (.Values.auth.browserTrustedOrigins | default "" | trim) }}{{ fail "production profile requires auth.browserTrustedOrigins non-empty" }}{{- end }}
 {{- if not .Values.mcp.enabled }}{{ fail "production profile requires mcp.enabled=true" }}{{- end }}
 {{- if not .Values.mcp.runtimeHttpServerVerified }}{{ fail "production profile requires mcp.runtimeHttpServerVerified=true after streamable HTTP MCP is deployed and tested" }}{{- end }}
+{{- if .Values.mcp.enabled }}
+{{- $mcpOriginsSource := "" -}}
+{{- if .Values.mcp.allowedOrigins -}}
+{{- $mcpOriginsSource = .Values.mcp.allowedOrigins | join "," | trim -}}
+{{- end -}}
+{{- if not $mcpOriginsSource -}}
+{{- $mcpOriginsSource = .Values.auth.browserTrustedOrigins | default "" | trim -}}
+{{- end -}}
+{{- if not $mcpOriginsSource }}{{ fail "production profile with mcp.enabled requires non-empty mcp.allowedOrigins or auth.browserTrustedOrigins" }}{{- end }}
+{{- end }}
+{{- if not .Values.observability.metricsEnabled }}{{ fail "production profile requires observability.metricsEnabled=true" }}{{- end }}
+{{- if empty .Values.networkPolicy.monitoringNamespaceSelector }}{{ fail "production profile requires networkPolicy.monitoringNamespaceSelector for the internal metrics listener" }}{{- end }}
+{{- if eq (int .Values.observability.metricsPort) (int .Values.service.port) }}{{ fail "production profile requires observability.metricsPort to differ from service.port" }}{{- end }}
+{{- if eq (int .Values.observability.metricsPort) (int .Values.mcp.service.port) }}{{ fail "production profile requires observability.metricsPort to differ from mcp.service.port" }}{{- end }}
 {{- if not .Values.networkPolicy.enabled }}{{ fail "production profile requires networkPolicy.enabled=true" }}{{- end }}
 {{- if not .Values.ingress.enabled }}{{ fail "production profile requires ingress.enabled=true" }}{{- end }}
 {{- if not .Values.keda.enabled }}{{ fail "production profile requires keda.enabled=true" }}{{- end }}
 {{- if not .Values.cnpg.enabled }}{{ fail "production profile requires cnpg.enabled=true" }}{{- end }}
+{{- $cnpgImageName := .Values.cnpg.imageName | default "" | toString | trim -}}
+{{- if not (contains "@sha256:" $cnpgImageName) }}{{ fail "production profile requires cnpg.imageName to be digest-pinned (tag@sha256:…)" }}{{- end }}
 {{- if not .Values.strimzi.enabled }}{{ fail "production profile requires strimzi.enabled=true" }}{{- end }}
 {{- if eq .Values.gpuProfile.selected "local-cpu" }}{{ fail "production profile requires a GPU profile" }}{{- end }}
 {{- end }}

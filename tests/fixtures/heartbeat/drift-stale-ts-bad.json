@@ -1,0 +1,12 @@
+{
+  "lane_id": "lane-translation-engine-v2",
+  "pr_id": 87,
+  "step": "tier_a_iter:3",
+  "started_at_iso8601": "2026-05-13T08:00:00.000Z",
+  "last_observed_at_iso8601": "2026-05-13T08:05:00.000Z",
+  "state": "running",
+  "progress_marker": "phase-2:pr-6-of-8:gate-output-emitted",
+  "cumulative_iterations": 47,
+  "model_family": "claude",
+  "agent_session_id": "01HQ9X7P5K3J2NQHJZ4Y6Y6N3W"
+}

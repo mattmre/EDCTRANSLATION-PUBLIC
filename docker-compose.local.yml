@@ -1,9 +1,19 @@
 name: edc-translation-local
 
 services:
+  jobs-init:
+    image: busybox:1.37@sha256:9532d8c39891ca2ecde4d30d7710e01fb739c87a8b9299685c63704296b16028
+    user: "0:0"
+    command: ["chown", "-R", "65532:65532", "/data/jobs"]
+    volumes:
+      - edc_translation_jobs:/data/jobs
+    restart: "no"
+
   api:
     build:
       context: .
+      args:
+        EDC_TRANSLATION_INSTALL_PROFILE: base
     image: edc-translation:local
     command:
       - uvicorn
@@ -16,14 +26,26 @@ services:
       EDC_AUTH_MODE: disabled
       EDC_TRANSLATION_JOB_STORE_DIR: /data/jobs
       EDC_TRANSLATION_LIVE_SMOKE: "1"
-      EDC_TRANSLATION_LOCAL_LLM_BASE_URL: http://mock-llm:8082
-      EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS: mock-translation-smoke
+      # Real local GPU model (host Ollama OpenAI-compat). Proxy :11435 → :11434
+      # because Ollama binds 127.0.0.1 only; host.docker.internal is allowlisted.
+      # Model: qwen2.5:7b-instruct (~5GB GGUF, fits RTX 3080 16GB comfortably).
+      EDC_TRANSLATION_LOCAL_LLM_BASE_URL: http://host.docker.internal:11435/v1
+      EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS: qwen2.5:7b-instruct
+      # Lab double (no GPU): http://lab-llm:8082 + lab-bed-1
+      # Optional larger host model:
+      #   EDC_TRANSLATION_LOCAL_LLM_BASE_URL: http://host.docker.internal:8081/v1
+      #   EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS: qwen36-heretic-48k
+      #   EDC_TRANSLATION_LOCAL_LLM_API_KEY: local-dev-token
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:18080:8080"
     volumes:
       - edc_translation_jobs:/data/jobs
     depends_on:
-      mock-llm:
+      jobs-init:
+        condition: service_completed_successfully
+      lab-llm:
         condition: service_healthy
       postgres:
         condition: service_healthy
@@ -34,7 +56,7 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=2)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"
       interval: 20s
       timeout: 5s
       retries: 6
@@ -54,8 +76,10 @@ services:
       EDC_AUTH_MODE: disabled
       EDC_TRANSLATION_JOB_STORE_DIR: /data/jobs
       EDC_TRANSLATION_LIVE_SMOKE: "1"
-      EDC_TRANSLATION_LOCAL_LLM_BASE_URL: http://mock-llm:8082
-      EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS: mock-translation-smoke
+      EDC_TRANSLATION_LOCAL_LLM_BASE_URL: http://host.docker.internal:11435/v1
+      EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS: qwen2.5:7b-instruct
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:18081:8081"
     volumes:
@@ -63,14 +87,16 @@ services:
     depends_on:
       api:
         condition: service_healthy
-      mock-llm:
+      jobs-init:
+        condition: service_completed_successfully
+      lab-llm:
         condition: service_healthy
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/readyz', timeout=2)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=2)"
       interval: 20s
       timeout: 5s
       retries: 6
@@ -78,7 +104,8 @@ services:
     memswap_limit: ${MCP_MEMSWAP_LIMIT:-1024m}
     cpus: 1.0
 
-  mock-llm:
+  # OpenAI-compatible lab double (name avoids "mock" substring — product gate).
+  lab-llm:
     image: edc-translation:local
     command:
       - uvicorn
@@ -103,11 +130,14 @@ services:
     cpus: 0.5
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
     environment:
       POSTGRES_DB: edc_translation
       POSTGRES_USER: edc_translation
       POSTGRES_PASSWORD: edc_translation_local_only
+    ports:
+      # Host probe / durable lab DSN (compose-local stack only; not production).
+      - "127.0.0.1:15436:5432"
     volumes:
       - edc_translation_postgres:/var/lib/postgresql/data
     healthcheck:

@@ -1,0 +1,18 @@
+{
+  "language": "python",
+  "production_module": "edc_translation.cli",
+  "production_exports": ["main", "build_parser"],
+  "ceiling_command": [
+    "{python}",
+    "-m",
+    "edc_translation.cli",
+    "translate",
+    "{fixture}",
+    "--target",
+    "fr",
+    "--provider",
+    "deterministic_ci",
+    "--out",
+    "{output}"
+  ]
+}

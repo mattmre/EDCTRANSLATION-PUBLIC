@@ -70,13 +70,13 @@ def test_token_store_lists_by_tenant_without_plaintext():
     assert issued.plaintext_token not in store.get(issued.record.token_id).token_hash
 
 
-def test_model_registry_store_saves_approval_state():
+def test_model_registry_store_saves_candidate_state_without_approval():
     store = InMemoryModelRegistryStore()
     status = ModelBundleStatus(
         model_id="opus-en-fr",
         path="/models/opus-en-fr",
         valid=True,
-        approved=True,
+        approved=False,
         errors=[],
         provenance={"license": "CC-BY-4.0"},
     )
@@ -84,6 +84,8 @@ def test_model_registry_store_saves_approval_state():
     store.save(status)
 
     assert store.get("opus-en-fr") == status
+    assert store.get("opus-en-fr").approved is False
+    assert store.get("opus-en-fr").lifecycle_state == "candidate"
     assert store.list() == [status]
 
 
@@ -93,7 +95,7 @@ def test_model_registry_store_round_trips_cache_metadata():
         model_id="opus-en-fr",
         path="/models/opus-en-fr",
         valid=True,
-        approved=True,
+        approved=False,
         errors=[],
         provenance={"license": "CC-BY-4.0", "weights_sha256": "a" * 64},
         engine_family="ctranslate2",
@@ -113,7 +115,10 @@ def test_model_registry_store_round_trips_cache_metadata():
         "model_id": "opus-en-fr",
         "path": "/models/opus-en-fr",
         "valid": True,
-        "approved": True,
+        "approved": False,
+        "tenant_id": "standalone",
+        "lifecycle_state": "candidate",
+        "lifecycle_version": 0,
         "errors": [],
         "provenance": {"license": "CC-BY-4.0", "weights_sha256": "a" * 64},
         "engine_family": "ctranslate2",
@@ -133,9 +138,13 @@ def test_evidence_store_saves_bundle_by_job_id():
         "job_id": "trjob_1",
     }
 
-    store.save("trjob_1", evidence)
+    saved = store.save("trjob_1", evidence)
 
-    assert store.get("trjob_1") == evidence
+    fetched = store.get("trjob_1")
+    assert fetched["job_id"] == "trjob_1"
+    assert fetched["schema_version"] == "translation-evidence-bundle-v1"
+    assert "content_sha256" in fetched
+    assert saved["content_sha256"] == fetched["content_sha256"]
 
 
 def test_json_token_audit_store_implements_token_and_audit_store_protocols(tmp_path):

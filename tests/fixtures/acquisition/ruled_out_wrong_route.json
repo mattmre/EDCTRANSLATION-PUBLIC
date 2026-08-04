@@ -1,0 +1,26 @@
+{
+  "artifact_id": "huggingface.co/private-org/closed-model",
+  "source_url": "https://huggingface.co/private-org/closed-model/resolve/main/pytorch_model.bin",
+  "revision": "deadbeefcafebabe1234567890abcdef00112233",
+  "hash_sha256": "a3b1c4d5e6f7081929384a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+  "cache_path": ".cache/huggingface/hub/models--private-org--closed-model/snapshots/deadbeef/pytorch_model.bin",
+  "acquisition_command": "huggingface_hub.hf_hub_download(repo_id='private-org/closed-model', filename='pytorch_model.bin', revision='deadbeef')",
+  "provenance_status": "cache_only",
+  "license": null,
+  "operator_approval_ref": null,
+  "fixture_use": null,
+  "attempts": [
+    {
+      "route": "library_normal",
+      "outcome": "fail",
+      "ts": "2026-05-14T12:00:00Z",
+      "failure_class": "auth_required",
+      "diagnostic_evidence": "HTTP 401 Unauthorized from huggingface.co; the org-private repo requires a fine-grained access token which has not been provisioned for this lane."
+    },
+    {
+      "route": "library_normal",
+      "outcome": "ruled_out",
+      "ts": "2026-05-14T12:10:00Z"
+    }
+  ]
+}

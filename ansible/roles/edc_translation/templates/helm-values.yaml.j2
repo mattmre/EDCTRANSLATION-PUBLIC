@@ -10,8 +10,6 @@ auth:
   mode: {{ edc_auth.mode | default('disabled') | to_json }}
   existingSecret: {{ edc_auth.existing_secret | default('') | to_json }}
   jwtSecretKey: {{ edc_auth.jwt_secret_key | default('jwt-secret') | to_json }}
-  ldapBindDnKey: {{ edc_auth.ldap_bind_dn_key | default('ldap-bind-dn') | to_json }}
-  ldapBindPasswordKey: {{ edc_auth.ldap_bind_password_key | default('ldap-bind-password') | to_json }}
 networkPolicy:
   enabled: {{ edc_network_policy.enabled | bool | lower }}
 ingress:

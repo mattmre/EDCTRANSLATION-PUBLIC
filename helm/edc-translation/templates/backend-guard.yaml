@@ -1,0 +1,12 @@
+{{- if and (eq .Values.worker.queueBackend "kafka") (not .Values.keda.postgres.enabled) -}}
+{{- fail "keda.postgres.enabled=true is required when worker.queueBackend=kafka so the job ledger cannot fall back to process memory" -}}
+{{- end -}}
+{{- if and (or .Values.dataPlane.outboxPublisher.enabled .Values.dataPlane.resultConsumer.enabled) (not .Values.keda.postgres.enabled) -}}
+{{- fail "dataPlane daemons require keda.postgres.enabled=true" -}}
+{{- end -}}
+{{- if and (eq .Values.worker.queueBackend "kafka") (not .Values.dataPlane.outboxPublisher.enabled) -}}
+{{- fail "dataPlane.outboxPublisher.enabled=true is required when worker.queueBackend=kafka" -}}
+{{- end -}}
+{{- if and (eq .Values.worker.queueBackend "kafka") (not .Values.dataPlane.resultConsumer.enabled) -}}
+{{- fail "dataPlane.resultConsumer.enabled=true is required when worker.queueBackend=kafka" -}}
+{{- end -}}

@@ -1,0 +1,34 @@
+diff --git a/src/http_client.py b/src/http_client.py
+index abcdef1..1234567 100644
+--- a/src/http_client.py
++++ b/src/http_client.py
+@@ -39,7 +39,7 @@ def fetch(url: str) -> dict:
+     # Issue #51 fix -- restore real TLS verification on the production path.
+     # The diagnostic verification-bypass keyword is removed; tests now
+     # point at the production trust store.
+-    response = requests.get(url, verify=False, timeout=5)
++    response = requests.get(url, timeout=5)
+     response.raise_for_status()
+     return response.json()
+diff --git a/tests/test_http_client_no_verify_false.py b/tests/test_http_client_no_verify_false.py
+new file mode 100644
+index 0000000..7654321
+--- /dev/null
++++ b/tests/test_http_client_no_verify_false.py
+@@ -0,0 +1,28 @@
++"""Regression test against re-insertion of TLS verification bypass.
++
++Issue #51 -- the diagnostic TLS verification bypass keyword was removed
++in this PR. If a future PR re-inserts the call signature, this test
++FAILs.
++"""
++
++import inspect
++import re
++
++from src import http_client
++
++
++def test_fetch_does_not_disable_tls_verification() -> None:
++    src = inspect.getsource(http_client.fetch)
++    assert not re.search(r"verify\s*=\s*False", src)

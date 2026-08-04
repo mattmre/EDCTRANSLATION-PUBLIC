@@ -20,7 +20,7 @@ The automation covers these production concerns:
 - queue configuration via in-memory defaults or optional Kafka/Strimzi settings
 - model cache PVC creation for pre-warmed CT2 model directories
 - API Helm release deployment using the existing `helm/edc-translation` chart
-- worker and MCP component settings for follow-on charts or templates
+- worker and MCP component planning variables for follow-on charts or templates
 - GPU profile selection through explicit, disabled-by-default profiles
 - Strimzi Kafka topic and Postgres connection references when enabled
 

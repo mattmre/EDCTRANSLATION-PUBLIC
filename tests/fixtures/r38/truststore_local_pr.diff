@@ -1,0 +1,11 @@
+diff --git a/src/bootstrap.py b/src/bootstrap.py
+index 1234567..89abcdef 100644
+--- a/src/bootstrap.py
++++ b/src/bootstrap.py
+@@ -10,6 +10,8 @@ import os
+ from src import vault_client
+
+
++# Diagnostic-only -- inject a local CA bundle so we can talk to the dev Vault.
++os.environ["SSL_CERT_FILE"] = "/tmp/dev-ca.pem"
+ vault = vault_client.connect()

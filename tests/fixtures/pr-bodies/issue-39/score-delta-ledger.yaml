@@ -1,0 +1,16 @@
+# Issue #39 fixture -- score-delta-ledger.yaml stub for R54e interlock.
+#
+# Forward-declared per issue #37 (Cluster F 4/5). Top-level `entries:`
+# list of ledger rows, each carrying `requirement_id` and a
+# `local_vs_production` classification. R54e walks the list and refuses
+# any TEST_COVERAGE_MAP entry whose requirement_id resolves to a
+# `production` ledger row but lacks an execution_level in {deployed,
+# browser, production}.
+#
+# Used by tests/test_validate_pr_brutal_honesty.py to drive
+# --score-delta-ledger <path> through the validator's CLI surface.
+entries:
+  - requirement_id: R-PHASE-2.1.3
+    local_vs_production: local
+  - requirement_id: R-PHASE-3.1.1
+    local_vs_production: production

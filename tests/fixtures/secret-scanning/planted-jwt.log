@@ -1,0 +1,15 @@
+# SECRETS FIXTURE POLICY (rulebook v3.5 §6.6 / SECRETS-POLICY.md):
+# Every credential below is intentionally fake. Replacements drawn from the
+# documented allowlist. DO NOT replace with real secrets. The scanner's own
+# test fixtures use these EXACTLY so the scanner does not fail-closed on its
+# own evidence.
+#
+# This fixture exercises R47e + scanner exit code 1: the JWT below is a
+# DIFFERENT JWT from the allowlisted one (payload is `{"sub":"planted"}`,
+# different signature). The `jwt` pattern MUST fire at HIGH severity.
+
+POST /api/v1/upload HTTP/1.1
+host: api.example.com
+authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJwbGFudGVkIn0.PLANTEDSIG_NOT_IN_ALLOWLIST_ABCDEFGH
+
+Content-Type: application/json

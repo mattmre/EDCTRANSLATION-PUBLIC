@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+from typing import cast
 
-from edc_translation.release_readiness import release_readiness_manifest, release_readiness_rubric_status
+from edc_translation.bhs_evidence import bhs_evidence_manifest, bhs_rubric_status
 from edc_translation.errors import auto_route_error_payload
 from edc_translation.routing import RoutingError
 from edc_translation.service import (
-    release_readiness_status,
+    bhs_evidence_status,
     discover_env_contracts,
     engine_routing_diagnostics,
     get_evidence_bundle,
@@ -20,16 +22,19 @@ from edc_translation.service import (
     get_translation_job_status,
     list_glossaries,
     list_instruction_sets,
+    list_model_lifecycle_transitions,
     list_model_statuses,
     list_engine_providers,
     live_provider_smoke,
     local_model_ranking,
     local_runtime_readiness,
     record_review_decision,
+    rollback_model_lifecycle,
     score_pair,
     submit_document_bundle_job,
     submit_text_job,
     translate_document_bundle,
+    transition_model_lifecycle,
     update_tenant_policy,
     upsert_glossary,
     validate_custody_payload,
@@ -38,6 +43,13 @@ from edc_translation.service import (
     _job_backend,
     _model_registry_backend,
 )
+
+
+def _cli_operator_subject() -> str:
+    """Stable CLI submitter identity for custody independence checks."""
+
+    user = (os.environ.get("USERNAME") or os.environ.get("USER") or "operator").strip()
+    return f"cli:{user or 'operator'}"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,7 +85,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow non-commercial licensed engines during auto-route smoke.",
     )
 
-    translate = sub.add_parser("translate", help="Translate a DocumentBundle JSON file.")
+    translate = sub.add_parser(
+        "translate", help="Translate a DocumentBundle JSON file."
+    )
     translate.add_argument("bundle", help="Path to DocumentBundle v1 JSON.")
     translate.add_argument("--target", required=True, help="Target language tag.")
     translate.add_argument("--provider", default="passthrough", help="Provider id.")
@@ -88,7 +102,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow non-commercial licensed engines during provider auto-routing.",
     )
-    translate.add_argument("--out", help="Optional output path for TranslationBundle JSON.")
+    translate.add_argument(
+        "--out", help="Optional output path for TranslationBundle JSON."
+    )
 
     submit_bundle = sub.add_parser(
         "submit-bundle",
@@ -117,9 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Get a completed TranslationBundle from the local job store.",
     )
     get_bundle.add_argument("job_id", help="Translation job id.")
-    get_bundle.add_argument("--out", help="Optional output path for TranslationBundle JSON.")
+    get_bundle.add_argument(
+        "--out", help="Optional output path for TranslationBundle JSON."
+    )
 
-    submit_text = sub.add_parser("submit-text", help="Submit a raw text translation job.")
+    submit_text = sub.add_parser(
+        "submit-text", help="Submit a raw text translation job."
+    )
     submit_text.add_argument("text", help="Raw source text.")
     submit_text.add_argument(
         "--source",
@@ -143,15 +163,20 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument("--source-language", default="auto")
     score.add_argument("--target-language", default="und")
 
-    verify = sub.add_parser("verify-model-bundle", help="Validate a local model bundle.")
+    verify = sub.add_parser(
+        "verify-model-bundle", help="Validate a local model bundle."
+    )
     verify.add_argument("model_dir", help="Model bundle directory.")
     verify.add_argument("--model-id")
+    verify.add_argument("--tenant", default="standalone")
     verify.add_argument("--allow-unverified", action="store_true")
 
     evidence = sub.add_parser("evidence-bundle", help="Get evidence bundle for a job.")
     evidence.add_argument("job_id")
 
-    custody = sub.add_parser("validate-custody", help="Validate TranslationBundle custody.")
+    custody = sub.add_parser(
+        "validate-custody", help="Validate TranslationBundle custody."
+    )
     custody.add_argument("bundle", help="Path to TranslationBundle v1 JSON.")
 
     tenant = sub.add_parser("tenant-policy", help="Get or update tenant policy.")
@@ -163,9 +188,44 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("instruction-sets", help="List instruction sets.")
 
-    sub.add_parser("model-status", help="List validated model statuses.")
+    model_status = sub.add_parser("model-status", help="List validated model statuses.")
+    model_status.add_argument("--tenant", default="standalone")
 
-    review = sub.add_parser("review-job", help="Record a review/certification decision.")
+    model_transition = sub.add_parser(
+        "model-transition",
+        help="Apply an attributed model approval lifecycle transition.",
+    )
+    model_transition.add_argument("model_id")
+    model_transition.add_argument(
+        "action", choices=("approve", "activate", "revoke", "reactivate")
+    )
+    model_transition.add_argument("--tenant", default="standalone")
+    model_transition.add_argument("--expected-version", type=int, required=True)
+    model_transition.add_argument("--reference", required=True)
+    model_transition.add_argument("--reason", required=True)
+
+    model_rollback = sub.add_parser(
+        "model-rollback",
+        help="Atomically roll back to a previously approved model.",
+    )
+    model_rollback.add_argument("--active-model-id", required=True)
+    model_rollback.add_argument("--rollback-model-id", required=True)
+    model_rollback.add_argument("--tenant", default="standalone")
+    model_rollback.add_argument("--expected-active-version", type=int, required=True)
+    model_rollback.add_argument("--expected-rollback-version", type=int, required=True)
+    model_rollback.add_argument("--reference", required=True)
+    model_rollback.add_argument("--reason", required=True)
+
+    model_transitions = sub.add_parser(
+        "model-transitions",
+        help="List the append-only tenant model transition ledger.",
+    )
+    model_transitions.add_argument("model_id", nargs="?")
+    model_transitions.add_argument("--tenant", default="standalone")
+
+    review = sub.add_parser(
+        "review-job", help="Record a review/certification decision."
+    )
     review.add_argument("job_id")
     review.add_argument("--decision", required=True)
     review.add_argument("--reviewer", required=True)
@@ -201,26 +261,76 @@ def build_parser() -> argparse.ArgumentParser:
         "discover-env",
         help="List top-level env files and relevant variable names without values.",
     )
-    discover_env.add_argument("--root", default=".")
+    discover_env.add_argument("--root", default="D:/GITHUB")
 
     sub.add_parser(
-        "readiness-check",
-        help="Check release readiness evidence prerequisites without changing scores.",
+        "bhs-check",
+        help="Check BHS evidence prerequisites without changing scores.",
     )
-    readiness_run = sub.add_parser(
-        "readiness-run",
-        help="Run the lane-separated release readiness rubric without auto-claiming 100.",
+    recommend_profile = sub.add_parser(
+        "recommend-profile",
+        help="Probe host hardware and recommend a modular SOLO/sidecar/farm profile (ET-C1).",
     )
-    readiness_run.add_argument("--manual-review-artifact", default="")
-    readiness_run.add_argument("--local-evidence-artifact", default="")
-    readiness_run.add_argument("--product-e2e-artifact", default="")
-    readiness_run.add_argument("--live-smoke-artifact", default="")
-    readiness_run.add_argument("--out", help="Optional output path for bounded release readiness manifest JSON.")
+    recommend_profile.add_argument(
+        "--intent",
+        default="solo",
+        help="solo | sidecar | farm-small | farm-large | spark-share | spark-dedicated",
+    )
+    recommend_profile.add_argument(
+        "--override-profile",
+        default="",
+        help="Force a known profile id (manual override always wins).",
+    )
+    recommend_profile.add_argument(
+        "--write-env",
+        default="",
+        help="Optional path to write EDC_TRANSLATION_* env knobs.",
+    )
+    recommend_profile.add_argument(
+        "--no-nvidia-smi",
+        action="store_true",
+        help="Skip nvidia-smi (CPU-only inventory).",
+    )
+
+    sub.add_parser(
+        "list-profiles",
+        help="List modular hardware profiles (ET-C4).",
+    )
+
+    bhs_run = sub.add_parser(
+        "bhs-run",
+        help="Run the lane-separated BHS rubric without auto-claiming 100.",
+    )
+    bhs_run.add_argument("--manual-review-artifact", default="")
+    bhs_run.add_argument("--local-evidence-artifact", default="")
+    bhs_run.add_argument("--product-e2e-artifact", default="")
+    bhs_run.add_argument("--live-smoke-artifact", default="")
+    bhs_run.add_argument(
+        "--out", help="Optional output path for bounded BHS manifest JSON."
+    )
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+_OFFLINE_COMMANDS = frozenset(
+    {
+        "list-engines",
+        "smoke-auto-route",
+        "score-pair",
+        "validate-custody",
+        "live-smoke",
+        "rank-local-models",
+        "runtime-readiness",
+        "discover-env",
+        "bhs-check",
+        "bhs-run",
+        "recommend-profile",
+        "list-profiles",
+    }
+)
+
+
+def _execute_command(args: argparse.Namespace) -> int:
+    """Execute one parsed command after any required runtime is started."""
 
     if args.command == "list-engines":
         payload: dict[str, object] = {
@@ -250,9 +360,9 @@ def main(argv: list[str] | None = None) -> int:
         if diagnostics["selected_provider_id"]:
             return 0
 
+        candidates = cast("list[dict[str, object]]", diagnostics["candidates"])
         detail = "; ".join(
-            f"{candidate['id']}: {candidate['reason']}"
-            for candidate in diagnostics["candidates"]
+            f"{candidate['id']}: {candidate['reason']}" for candidate in candidates
         )
         print(
             "No auto-routeable translation engine selected"
@@ -297,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
             target_language=args.target,
             provider_id=args.provider,
             allow_nc_licensed=args.allow_nc_licensed,
+            submitted_by=_cli_operator_subject(),
         )
         print(json.dumps({"job": job}, ensure_ascii=False, indent=2))
         return 0 if job["status"] == "succeeded" else 1
@@ -336,6 +447,7 @@ def main(argv: list[str] | None = None) -> int:
             source_name=args.source_name,
             provider_id=args.provider,
             allow_nc_licensed=args.allow_nc_licensed,
+            submitted_by=_cli_operator_subject(),
         )
         print(json.dumps({"job": job}, ensure_ascii=False, indent=2))
         return 0 if job["status"] == "succeeded" else 1
@@ -360,11 +472,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "verify-model-bundle":
-        result = validate_model_bundle(
-            args.model_dir,
-            model_id=args.model_id,
-            enforce_supply_chain=not args.allow_unverified,
-        )
+        try:
+            result = validate_model_bundle(
+                args.model_dir,
+                model_id=args.model_id,
+                enforce_supply_chain=not args.allow_unverified,
+                tenant_id=args.tenant,
+            )
+        except ValueError as exc:
+            print(f"model path rejected: {exc}", file=sys.stderr)
+            return 1
         print(json.dumps({"model_status": result}, ensure_ascii=False, indent=2))
         return 0 if result["valid"] else 1
 
@@ -399,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "glossaries":
         if args.upsert_json:
             payload = json.loads(Path(args.upsert_json).read_text(encoding="utf-8"))
-            result: object = upsert_glossary(payload)
+            result = upsert_glossary(payload)
             print(json.dumps({"glossary": result}, ensure_ascii=False, indent=2))
         else:
             print(
@@ -422,7 +539,63 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "model-status":
-        print(json.dumps({"models": list_model_statuses()}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"models": list_model_statuses(tenant_id=args.tenant)},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "model-transition":
+        try:
+            status = transition_model_lifecycle(
+                args.model_id,
+                action=args.action,
+                actor=_cli_operator_subject(),
+                expected_version=args.expected_version,
+                reference=args.reference,
+                reason=args.reason,
+                tenant_id=args.tenant,
+            )
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps({"model_status": status}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "model-rollback":
+        try:
+            status = rollback_model_lifecycle(
+                active_model_id=args.active_model_id,
+                rollback_model_id=args.rollback_model_id,
+                actor=_cli_operator_subject(),
+                expected_active_version=args.expected_active_version,
+                expected_rollback_version=args.expected_rollback_version,
+                reference=args.reference,
+                reason=args.reason,
+                tenant_id=args.tenant,
+            )
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps({"model_status": status}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "model-transitions":
+        print(
+            json.dumps(
+                {
+                    "transitions": list_model_lifecycle_transitions(
+                        tenant_id=args.tenant,
+                        model_id=args.model_id,
+                    )
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return 0
 
     if args.command == "review-job":
@@ -432,6 +605,7 @@ def main(argv: list[str] | None = None) -> int:
                 decision=args.decision,
                 reviewer=args.reviewer,
                 notes=args.notes,
+                principal_subject=args.reviewer,
             )
         except KeyError:
             print(f"Translation job not found: {args.job_id}", file=sys.stderr)
@@ -451,15 +625,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result["success"] else 1
 
     if args.command == "rank-local-models":
-        result = local_model_ranking(
+        rankings = local_model_ranking(
             source_language=args.source,
             target_language=args.target,
             text=args.text,
             max_tokens=args.max_tokens,
             max_models=args.max_models,
         )
-        print(json.dumps({"models": result}, ensure_ascii=False, indent=2))
-        return 0 if any(item.get("success") for item in result) else 1
+        print(json.dumps({"models": rankings}, ensure_ascii=False, indent=2))
+        return 0 if any(item.get("success") for item in rankings) else 1
 
     if args.command == "runtime-readiness":
         result = local_runtime_readiness(provider_id=args.provider)
@@ -485,20 +659,54 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    if args.command == "readiness-check":
-        result = release_readiness_status()
-        print(json.dumps({"readiness": result}, ensure_ascii=False, indent=2))
+    if args.command == "bhs-check":
+        result = bhs_evidence_status()
+        print(json.dumps({"bhs": result}, ensure_ascii=False, indent=2))
         return 0 if result["production_live"]["status"] == "ready_for_review" else 1
 
-    if args.command == "readiness-run":
-        result = release_readiness_rubric_status(
+    if args.command == "list-profiles":
+        from edc_translation.hardware_profiles import list_modular_profiles
+
+        print(json.dumps({"profiles": list_modular_profiles()}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "recommend-profile":
+        from edc_translation.hardware_profiles import (
+            probe_host_inventory,
+            recommend_profile,
+            recommendation_to_json,
+            write_profile_env_file,
+        )
+
+        inventory = probe_host_inventory(run_nvidia_smi=not args.no_nvidia_smi)
+        override = (args.override_profile or "").strip() or None
+        try:
+            payload = recommend_profile(
+                inventory,
+                intent=args.intent,
+                override_profile_id=override,
+            )
+        except ValueError as exc:
+            print(recommendation_to_json({"error": str(exc)}), end="")
+            return 2
+        if args.write_env:
+            from edc_translation.hardware_profiles import ProfileKnobs
+
+            knobs = ProfileKnobs(**payload["profile"])
+            path = write_profile_env_file(knobs, args.write_env)
+            payload = {**payload, "env_file": str(path)}
+        print(recommendation_to_json(payload), end="")
+        return 0
+
+    if args.command == "bhs-run":
+        result = bhs_rubric_status(
             manual_review_artifact=args.manual_review_artifact or None,
             local_evidence_artifact=args.local_evidence_artifact or None,
             product_e2e_artifact=args.product_e2e_artifact or None,
             live_smoke_artifact=args.live_smoke_artifact or None,
         )
         if args.out:
-            manifest = release_readiness_manifest(
+            manifest = bhs_evidence_manifest(
                 manual_review_artifact=args.manual_review_artifact or None,
                 local_evidence_artifact=args.local_evidence_artifact or None,
                 product_e2e_artifact=args.product_e2e_artifact or None,
@@ -510,10 +718,29 @@ def main(argv: list[str] | None = None) -> int:
                 json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
-        print(json.dumps({"readiness_rubric": result}, ensure_ascii=False, indent=2))
+        print(json.dumps({"bhs_rubric": result}, ensure_ascii=False, indent=2))
         return 0 if result["claimable_100"] else 1
 
     return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Execute a command with bounded Postgres process ownership."""
+
+    args = build_parser().parse_args(argv)
+    if args.command in _OFFLINE_COMMANDS:
+        return _execute_command(args)
+
+    from edc_translation.postgres_runtime import (
+        close_process_postgres_runtime,
+        start_process_postgres_runtime_if_configured,
+    )
+
+    try:
+        start_process_postgres_runtime_if_configured()
+        return _execute_command(args)
+    finally:
+        close_process_postgres_runtime()
 
 
 if __name__ == "__main__":

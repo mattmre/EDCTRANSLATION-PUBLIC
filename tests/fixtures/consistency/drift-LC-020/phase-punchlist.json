@@ -1,0 +1,29 @@
+{
+  "charter_sha": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "items": [
+    {
+      "id": "P1.1",
+      "phase": "phase-1",
+      "status": "done",
+      "text": "foundation -- create the artifact directory layout"
+    },
+    {
+      "id": "P1.2",
+      "phase": "phase-1",
+      "status": "abandoned",
+      "text": "punchlist projection -- abandoned after exhaustion"
+    },
+    {
+      "id": "P2.1",
+      "phase": "phase-2",
+      "status": "done",
+      "text": "validator entry point -- runtime trace required"
+    },
+    {
+      "id": "P2.2",
+      "phase": "phase-2",
+      "status": "done",
+      "text": "smoke runner harness -- local-dev only"
+    }
+  ]
+}

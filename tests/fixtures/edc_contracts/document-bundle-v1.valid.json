@@ -37,7 +37,7 @@
     "source": "fixture"
   },
   "ocr_engine_metadata": {
-    "engine_id": "edc_translation.fixture",
+    "engine_id": "ocr_local.fixture",
     "engine_version": "test"
   },
   "custody_chain_head": "custody-head-fixture-001",

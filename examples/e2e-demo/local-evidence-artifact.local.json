@@ -1,0 +1,38 @@
+{
+  "artifact_type": "edc_translation_local_evidence",
+  "status": "passed",
+  "reviewed_by": "codex-local-sweep",
+  "timestamp": "2026-05-16T00:00:00Z",
+  "commands": [
+    {
+      "id": "pytest",
+      "command": "python -m pytest",
+      "status": "passed",
+      "summary": "250 passed, 3 skipped"
+    },
+    {
+      "id": "ruff",
+      "command": "python -m ruff check edc_translation tests",
+      "status": "passed",
+      "summary": "All checks passed"
+    },
+    {
+      "id": "helm_template_default",
+      "command": "helm template edc-translation helm/edc-translation",
+      "status": "passed",
+      "summary": "Default chart rendered"
+    },
+    {
+      "id": "helm_template_production",
+      "command": "helm template edc-translation helm/edc-translation -f helm/edc-translation/values-production.yaml --set auth.existingSecret=edc-translation-auth --set worker.runtimeAdapterVerified=true --set mcp.runtimeHttpServerVerified=true",
+      "status": "passed",
+      "summary": "Production chart rendered only after explicit auth and runtime verification gates"
+    },
+    {
+      "id": "bhs_run_nonclaimable",
+      "command": "python -m edc_translation.cli bhs-run --local-evidence-artifact examples/e2e-demo/local-evidence-artifact.local.json --product-e2e-artifact examples/e2e-demo/product-e2e-artifact.local.json",
+      "status": "passed",
+      "summary": "Local evidence is valid, product demo artifact is partial, production/live evidence remains blocked"
+    }
+  ]
+}

@@ -1,4 +1,42 @@
 {{- if .Values.cnpg.enabled }}
+{{- $backupMethod := .Values.cnpg.backups.method | default "" -}}
+{{- $snapshotClassName := "" -}}
+{{- $offlineSnapshotValidation := false -}}
+{{- $backupSchedule := "" -}}
+{{- if and .Values.cnpg.backups.immediate (not .Values.cnpg.backups.enabled) }}
+{{- fail "cnpg.backups.immediate requires cnpg.backups.enabled=true" }}
+{{- end }}
+{{- if .Values.cnpg.backups.enabled }}
+{{- if not (has $backupMethod (list "volumeSnapshot" "barmanObjectStore" "plugin")) }}
+{{- fail "cnpg.backups.method must be one of volumeSnapshot, barmanObjectStore, or plugin" }}
+{{- end }}
+{{- if ne $backupMethod "volumeSnapshot" }}
+{{- fail "cnpg.backups currently supports only volumeSnapshot because object-store/plugin configuration is not implemented" }}
+{{- end }}
+{{- $snapshotClassName = required "cnpg.backups.volumeSnapshot.className is required for volumeSnapshot backups" .Values.cnpg.backups.volumeSnapshot.className -}}
+{{- $offlineSnapshotValidation = .Values.cnpg.backups.volumeSnapshot.offlineRenderValidation | default false -}}
+{{- if not $offlineSnapshotValidation }}
+{{- if not (.Capabilities.APIVersions.Has "snapshot.storage.k8s.io/v1/VolumeSnapshot") }}
+{{- fail "live volumeSnapshot backups require snapshot.storage.k8s.io/v1/VolumeSnapshot; offline rendering must explicitly set cnpg.backups.volumeSnapshot.offlineRenderValidation=true and is not runtime proof" }}
+{{- end }}
+{{- if not (.Capabilities.APIVersions.Has "snapshot.storage.k8s.io/v1/VolumeSnapshotClass") }}
+{{- fail "live volumeSnapshot backups require snapshot.storage.k8s.io/v1/VolumeSnapshotClass" }}
+{{- end }}
+{{- if not (lookup "snapshot.storage.k8s.io/v1" "VolumeSnapshotClass" "" $snapshotClassName) }}
+{{- fail (printf "live volumeSnapshot backups require existing VolumeSnapshotClass %q" $snapshotClassName) }}
+{{- end }}
+{{- end }}
+{{- $backupSchedule = .Values.cnpg.backups.schedule | default "" -}}
+{{- if not (regexMatch "^([A-Za-z0-9*/?,#L-]+[[:space:]]+){5}[A-Za-z0-9*/?,#L-]+$" $backupSchedule) }}
+{{- fail "cnpg.backups.schedule must be a non-empty six-field CNPG cron expression" }}
+{{- end }}
+{{- end }}
+{{- if .Values.cnpg.backups.immediate }}
+{{- $immediateName := required "cnpg.backups.immediateName is required when immediate backup is enabled" .Values.cnpg.backups.immediateName -}}
+{{- if or (gt (len $immediateName) 253) (not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $immediateName)) }}
+{{- fail "cnpg.backups.immediateName must be a valid DNS-1123 subdomain" }}
+{{- end }}
+{{- end }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -18,6 +56,14 @@ spec:
     {{- if .Values.cnpg.storage.storageClass }}
     storageClass: {{ .Values.cnpg.storage.storageClass | quote }}
     {{- end }}
+  {{- if and .Values.cnpg.backups.enabled (eq $backupMethod "volumeSnapshot") }}
+  backup:
+    volumeSnapshot:
+      className: {{ $snapshotClassName | quote }}
+      {{- if .Values.cnpg.backups.volumeSnapshot.walClassName }}
+      walClassName: {{ .Values.cnpg.backups.volumeSnapshot.walClassName | quote }}
+      {{- end }}
+  {{- end }}
 ---
 {{- if .Values.cnpg.backups.enabled }}
 apiVersion: postgresql.cnpg.io/v1
@@ -25,13 +71,17 @@ kind: ScheduledBackup
 metadata:
   name: {{ .Values.cnpg.clusterName }}-daily
   annotations:
-    edc-translation.io/retention-policy: {{ .Values.cnpg.backups.retentionPolicy | quote }}
+    edc-translation.io/snapshot-retention-management: "external-required"
+    {{- if $offlineSnapshotValidation }}
+    edc-translation.io/snapshot-validation: "offline-render-only-not-runtime-proof"
+    {{- end }}
   labels:
     {{- include "edc-translation.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres
 spec:
   schedule: {{ .Values.cnpg.backups.schedule | quote }}
   backupOwnerReference: self
+  method: {{ $backupMethod | quote }}
   cluster:
     name: {{ .Values.cnpg.clusterName }}
 {{- end }}
@@ -62,7 +112,41 @@ metadata:
     {{- include "edc-translation.labels" . | nindent 4 }}
     app.kubernetes.io/component: postgres
 spec:
+  method: {{ $backupMethod | quote }}
   cluster:
     name: {{ .Values.cnpg.clusterName }}
+{{- end }}
+{{- if .Values.cnpg.restoreDrill.enabled }}
+---
+{{- $restoreClusterName := required "cnpg.restoreDrill.clusterName is required" .Values.cnpg.restoreDrill.clusterName -}}
+{{- $restoreBackupName := required "cnpg.restoreDrill.backupName is required when restore drill is enabled" .Values.cnpg.restoreDrill.backupName -}}
+{{- if eq .Values.cnpg.restoreDrill.clusterName .Values.cnpg.clusterName }}
+{{- fail "cnpg.restoreDrill.clusterName must differ from cnpg.clusterName" }}
+{{- end }}
+{{- if or (gt (len $restoreClusterName) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $restoreClusterName)) }}
+{{- fail "cnpg.restoreDrill.clusterName must be a valid DNS-1123 label" }}
+{{- end }}
+{{- if or (gt (len $restoreBackupName) 253) (not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $restoreBackupName)) }}
+{{- fail "cnpg.restoreDrill.backupName must be a valid DNS-1123 subdomain" }}
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $restoreClusterName }}
+  labels:
+    {{- include "edc-translation.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-restore-drill
+spec:
+  instances: {{ .Values.cnpg.restoreDrill.instances }}
+  imageName: {{ .Values.cnpg.imageName | quote }}
+  bootstrap:
+    recovery:
+      backup:
+        name: {{ $restoreBackupName }}
+  storage:
+    size: {{ .Values.cnpg.restoreDrill.storage.size | quote }}
+    {{- if .Values.cnpg.restoreDrill.storage.storageClass }}
+    storageClass: {{ .Values.cnpg.restoreDrill.storage.storageClass | quote }}
+    {{- end }}
 {{- end }}
 {{- end }}

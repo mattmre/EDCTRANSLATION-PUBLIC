@@ -1,5 +1,9 @@
-EDC Translation
+EDC Translation (edc-translation)
 
 Copyright (c) 2026 MattMRE.
 
-This project is licensed under the MIT License. See LICENSE for the full text.
+This project is licensed under the MIT License.
+See LICENSE for the full text (SPDX-License-Identifier: MIT).
+
+This repository does not ship model weights. Optional local and cloud
+providers require operator-managed credentials, licenses, and policy review.

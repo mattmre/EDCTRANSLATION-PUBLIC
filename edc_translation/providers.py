@@ -12,6 +12,7 @@ from typing import Protocol
 
 from edc_translation.engines import get_engine, iter_engines
 from edc_translation.engines.metadata import engine_list_entry
+from edc_translation.version import VERSION
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class ProviderMetadata:
     quality_class: str
     weights_sha256: str = "n/a"
     runtime: str = "edc_translation"
-    runtime_version: str = "0.1.0"
+    runtime_version: str = VERSION
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,27 @@
+schema_version: "1"
+
+network:
+  egress_mode: denylist
+  allowlist_hosts: []
+  denylist_hosts:
+    - "api.paid.example.com"
+  warn_on_new_host: true
+
+cost:
+  per_run_usd_cap: 5.00
+  paid_api_requires_approval: true
+  free_quota_warn_pct: 80
+
+license:
+  acceptlist_spdx:
+    - MIT
+  denylist_spdx:
+    - AGPL-3.0
+  model_license_requires_approval: true
+  dataset_license_requires_approval: true
+
+exceptions:
+  - decision_kind: paid-api-call
+    match_value: api.paid.example.com
+    approval_ref: docs/approvals/2026-05-15-paid-api.md#L1
+    expires_iso8601: 2026-12-31T23:59:59.000Z

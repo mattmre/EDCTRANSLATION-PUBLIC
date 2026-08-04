@@ -1,0 +1,123 @@
+{{- $root := . -}}
+{{- range $name, $config := dict "outbox-publisher" .Values.dataPlane.outboxPublisher "segment-worker" .Values.dataPlane.segmentWorker "result-consumer" .Values.dataPlane.resultConsumer }}
+{{- if $config.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "edc-translation.fullname" $root }}-{{ $name }}
+  labels:
+    {{- include "edc-translation.componentLabels" (dict "root" $root "component" $name) | nindent 4 }}
+spec:
+  {{- if not (and $root.Values.keda.enabled (eq $name "segment-worker")) }}
+  replicas: {{ $config.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "edc-translation.componentSelectorLabels" (dict "root" $root "component" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "edc-translation.componentSelectorLabels" (dict "root" $root "component" $name) | nindent 8 }}
+    spec:
+      {{- if eq $name "segment-worker" }}
+      {{- include "edc-translation.drainPodSpec" $root | nindent 6 }}
+      {{- end }}
+      serviceAccountName: {{ include "edc-translation.serviceAccountName" $root }}
+      automountServiceAccountToken: {{ $root.Values.serviceAccount.automountServiceAccountToken }}
+      securityContext:
+        {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      {{- if eq $name "segment-worker" }}
+      {{- with (index $root.Values.gpuProfile.profiles $root.Values.gpuProfile.selected).nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (index $root.Values.gpuProfile.profiles $root.Values.gpuProfile.selected).tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "edc-translation.image" $root | quote }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          command: ["edc-translation-data-plane"]
+          args:
+            - {{ $name | quote }}
+            - "--health-port"
+            - {{ $config.healthPort | quote }}
+            {{- if eq $name "outbox-publisher" }}
+            - "--batch-size"
+            - {{ $config.batchSize | quote }}
+            - "--idle-seconds"
+            - {{ $config.idleSeconds | quote }}
+            {{- else }}
+            - "--poll-timeout-ms"
+            - {{ $config.pollTimeoutMs | quote }}
+            {{- end }}
+          securityContext:
+            {{- toYaml $root.Values.securityContext | nindent 12 }}
+          {{- if eq $name "segment-worker" }}
+          {{- include "edc-translation.drainLifecycle" $root | nindent 10 }}
+          {{- end }}
+          env:
+            - name: EDC_DEPLOYMENT_ENV
+              value: {{ $root.Values.platform.environment | quote }}
+            - name: EDC_TRANSLATION_KAFKA_BOOTSTRAP_SERVERS
+              value: {{ required "keda.kafka.bootstrapServers is required for dataPlane daemons" $root.Values.keda.kafka.bootstrapServers | quote }}
+            - name: EDC_TRANSLATION_POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "keda.postgres.connectionFromSecret is required for dataPlane daemons" $root.Values.keda.postgres.connectionFromSecret | quote }}
+                  key: {{ $root.Values.keda.postgres.connectionSecretKey | quote }}
+            {{- if eq $name "segment-worker" }}
+            - name: EDC_TRANSLATION_SEGMENT_TOPIC
+              value: {{ required "dataPlane.segmentWorker.topic is required" $root.Values.dataPlane.segmentWorker.topic | quote }}
+            - name: EDC_TRANSLATION_SEGMENT_CONSUMER_GROUP
+              value: {{ required "dataPlane.segmentWorker.consumerGroup is required" $root.Values.dataPlane.segmentWorker.consumerGroup | quote }}
+            - name: EDC_TRANSLATION_CT2_DEVICE
+              value: {{ (index $root.Values.gpuProfile.profiles $root.Values.gpuProfile.selected).ct2Device | quote }}
+            {{- include "edc-translation.modelRuntimeEnv" $root | nindent 12 }}
+            {{- include "edc-translation.leaseTimeoutEnv" $root | nindent 12 }}
+            {{- include "edc-translation.localLlmEnv" $root | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: health
+              containerPort: {{ $config.healthPort }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 20
+            timeoutSeconds: 2
+          resources:
+            {{- if eq $name "segment-worker" }}
+            {{- toYaml (mergeOverwrite (deepCopy $config.resources) (index $root.Values.gpuProfile.profiles $root.Values.gpuProfile.selected).resources) | nindent 12 }}
+            {{- else }}
+            {{- toYaml $config.resources | nindent 12 }}
+            {{- end }}
+          {{- if and (eq $name "segment-worker") (or $root.Values.modelCache.enabled $root.Values.modelTrust.enabled) }}
+          volumeMounts:
+            {{- if $root.Values.modelCache.enabled }}
+            - name: model-cache
+              mountPath: {{ $root.Values.modelCache.mountPath | quote }}
+            {{- end }}
+            {{- include "edc-translation.modelTrustVolumeMount" $root | nindent 12 }}
+          {{- end }}
+      {{- if and (eq $name "segment-worker") (or $root.Values.modelCache.enabled $root.Values.modelTrust.enabled) }}
+      volumes:
+        {{- if $root.Values.modelCache.enabled }}
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: {{ required "modelCache.existingClaim is required when modelCache.enabled=true" $root.Values.modelCache.existingClaim | quote }}
+        {{- end }}
+        {{- include "edc-translation.modelTrustVolume" $root | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}

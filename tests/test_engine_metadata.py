@@ -57,7 +57,7 @@ class _FakeEngine(TranslationEngine):
         ("nllb_200", "ct2_nmt"),
         ("madlad_400", "ct2_nmt"),
         ("vertex_translate", "llm_cloud"),
-        ("local_llm_runtime", "llm_local"),
+        ("qwen_local", "llm_local"),
         ("custom", "unknown"),
     ],
 )

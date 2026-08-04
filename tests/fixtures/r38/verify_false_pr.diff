@@ -1,0 +1,10 @@
+diff --git a/src/http_client.py b/src/http_client.py
+index abcdef1..2345678 100644
+--- a/src/http_client.py
++++ b/src/http_client.py
+@@ -38,6 +38,7 @@ def fetch(url: str) -> dict:
+     # Diagnostic TLS bypass to unblock testing against the local cluster
+     # while we wait for the production trust store to ship.
++    response = requests.get(url, verify=False, timeout=5)
+     response.raise_for_status()
+     return response.json()

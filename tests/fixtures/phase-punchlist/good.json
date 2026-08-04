@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "lane_id": "lane-translation-engine-v2",
+  "charter_sha": "0000000000000000000000000000000000000000000000000000000000000000",
+  "generated_at_iso8601": "2026-05-13T11:42:00.000Z",
+  "items": [
+    {
+      "id": "P1-001",
+      "phase": "phase-1",
+      "text": "Wire R10 evidence-tier check.",
+      "status": "open",
+      "opened_at_lane_history_index": 12
+    },
+    {
+      "id": "P1-002",
+      "phase": "phase-1",
+      "text": "Add unit-test-with-prod-import fixture.",
+      "status": "in_progress",
+      "opened_at_lane_history_index": 13
+    },
+    {
+      "id": "P2-001",
+      "phase": "phase-2",
+      "text": "Implement translate_chunk_streaming entry point.",
+      "status": "open",
+      "opened_at_lane_history_index": 47
+    }
+  ]
+}

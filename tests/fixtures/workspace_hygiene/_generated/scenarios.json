@@ -1,0 +1,119 @@
+{
+  "host_supports_symlinks": true,
+  "scenarios": [
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 0,
+      "expected_severity_total": 0,
+      "name": "clean",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 1,
+      "expected_severity_total": 1,
+      "name": "single-todo-info",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 10,
+      "expected_severity_total": 10,
+      "name": "multi-todo-only",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 1,
+      "expected_severity_total": 5,
+      "name": "single-fixme",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 4,
+      "expected_severity_total": 20,
+      "name": "temp-files-mixed",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 4,
+      "expected_severity_total": 20,
+      "name": "debug-prints-py-and-js",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 1,
+      "expected_severity_total": 15,
+      "name": "broken-symlink-single",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 1,
+      "expected_severity_total": 15,
+      "name": "misencoded-utf16-file",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 1,
+      "expected_severity_total": 40,
+      "name": "oversized-binary-single",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 1,
+      "expected_severity_total": 40,
+      "name": "secret-shaped-aws-key",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 16,
+      "expected_severity_total": 89,
+      "name": "borderline-89",
+      "r73c_outcome": "PASS"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 13,
+      "expected_severity_total": 90,
+      "name": "at-cap-90",
+      "r73c_outcome": "WARN"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 3,
+      "expected_severity_total": 120,
+      "name": "over-cap-three-high",
+      "r73c_outcome": "FAIL"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 5,
+      "expected_severity_total": 100,
+      "name": "over-cap-secret-leak",
+      "r73c_outcome": "FAIL"
+    },
+    {
+      "expected_exit_code": 0,
+      "expected_findings_count": 6,
+      "expected_severity_total": 110,
+      "name": "over-cap-mixed-realistic",
+      "r73c_outcome": "FAIL"
+    },
+    {
+      "expected_exit_code": 5,
+      "expected_findings_count": 2,
+      "expected_severity_total": 30,
+      "name": "corrupt-fixture-unparseable-tree",
+      "r73c_outcome": "n/a"
+    }
+  ],
+  "schema_version": "1.0",
+  "source": "tests/fixtures/workspace_hygiene/_build_fixtures.py"
+}

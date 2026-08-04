@@ -1,52 +1,51 @@
-# Contributing
+# Contributing to EDC_TRANSLATION
 
-Thanks for helping improve EDC Translation. This repository is intended to stay usable from a clean clone, so public contributions should include tests or documentation updates for behavior changes.
+EDC_TRANSLATION is currently a private pre-release project. Coordinate with the
+repository owner before starting broad or externally visible work.
 
-## Local Setup
+## Development setup
+
+Use Python 3.11 or newer:
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+source .venv/bin/activate  # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 ```
 
-On Windows PowerShell:
+## Required local checks
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-```
-
-## Validation
+Run focused tests while editing, then the release-facing gates before review:
 
 ```bash
-python -m ruff check edc_translation tests
-PGCONNECT_TIMEOUT=2 python -m pytest -q
+python -m ruff check .
+python -m mypy --no-incremental edc_translation scripts/smoke_pipeline.py
+python scripts/validate_phase_foundation.py
+python scripts/validate_aggregate_breakdown.py --file out/bhs-aggregate-breakdown.json
+python scripts/smoke_pipeline.py
+python -m pytest -q
+python -m build
 helm lint helm/edc-translation
-helm template edc-translation helm/edc-translation
 ```
 
-Run focused tests when changing one surface, then run the full suite before opening a PR.
+Live provider tests are opt-in. Never enable them with credentials or paid
+services unless the operator explicitly authorizes the run.
 
-## Pull Request Rules
+## Pull requests
 
-- Keep changes scoped to one feature, fix, or documentation topic.
-- Add or update tests for behavior changes.
-- Update public docs when setup, API behavior, deployment, config, contracts, or provider behavior changes.
-- Do not commit secrets, `.env` files, local paths, private model paths, generated evidence, or local runtime artifacts.
-- Do not include AI/LLM `Co-Authored-By:` footers in commit messages.
-- Keep public examples deterministic unless the PR is specifically about optional provider configuration.
+- Keep OCR interaction contract-only: `DocumentBundle v1` in and
+  `TranslationBundle v1` out.
+- Preserve tenant, authorization, provenance, custody, and evidence boundaries.
+- Add regression tests for confirmed failures and run an adversarial review.
+- Follow `CLAUDE.md` and the installed Brutal Honesty rulebook. Keep local,
+  hosted, staging, production, legal, and independent-review evidence separate.
+- Do not claim BHS 100 or production readiness from local tests, templates, or
+  mock/deterministic provider output.
 
-## Documentation Rules
+## Security reports
 
-- Update [docs/README.md](docs/README.md) when adding a new canonical doc.
-- Update [wiki/Home.md](wiki/Home.md) and [_Sidebar](wiki/_Sidebar.md) when wiki-facing guidance changes.
-- Use Mermaid diagrams for architecture and workflow changes.
-- Prefer tables for endpoints, config, providers, and deployment choices.
-
-## Issue Triage
-
-Use bug reports for reproducible failures, feature requests for product changes, and Discussions for design questions or setup help.
+Do not disclose a suspected vulnerability or credential in a public issue.
+No confidential reporting channel is established yet. The operator must
+publish `SECURITY.md` with a usable confidential channel before changing the
+repository to public visibility; until then, do not submit vulnerability
+details through repository issues or discussions.

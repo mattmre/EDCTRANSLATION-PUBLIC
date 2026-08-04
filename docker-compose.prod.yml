@@ -1,13 +1,18 @@
-# Staging-like stack for local validation of durable Postgres-backed services.
-# It intentionally enables auth enforcement; use docker-compose.local.yml for
-# unauthenticated developer smoke tests.
+# Production-like stack for Docker Desktop validation — NOT production evidence.
+# Auth is intentionally disabled (EDC_AUTH_MODE=disabled) for laptop bring-up.
+# Postgres password defaults to local-only placeholder edc_translation_local_only.
+# Binds are 127.0.0.1 only. Do not treat green /health as production BHS, multi-DGX,
+# corporate IdP, or claimable_100. Live providers stay off unless operator opts in.
+# Uses Postgres and a worker. An external OpenAI-compatible model is optional
+# and remains disabled until the operator explicitly supplies the live-smoke
+# gate, local endpoint, and exact model ID(s).
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20
     environment:
       POSTGRES_USER: edc
-      POSTGRES_PASSWORD: ${EDC_TRANSLATION_POSTGRES_PASSWORD:?Set EDC_TRANSLATION_POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${EDC_TRANSLATION_POSTGRES_PASSWORD:-edc_translation_local_only}
       POSTGRES_DB: edc_translation
     ports:
       - "127.0.0.1:15432:5432"
@@ -23,21 +28,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        EDC_TRANSLATION_INSTALL_PROFILE: production
     environment:
       - EDC_TRANSLATION_JOB_BACKEND=postgres
-      - EDC_TRANSLATION_QUEUE_BACKEND=postgres
-      - EDC_TRANSLATION_AUTH_STORE_BACKEND=postgres
-      - EDC_TRANSLATION_MODEL_REGISTRY_BACKEND=postgres
-      - EDC_TRANSLATION_POSTGRES_DSN=postgresql://edc:${EDC_TRANSLATION_POSTGRES_PASSWORD:?Set EDC_TRANSLATION_POSTGRES_PASSWORD}@postgres:5432/edc_translation
-      - EDC_AUTH_MODE=jwt_ldap
-      - EDC_DEPLOYMENT_ENV=approved_staging
-      - EDC_JWT_SECRET=${EDC_JWT_SECRET:?Set EDC_JWT_SECRET}
-      - EDC_STATIC_API_TOKEN_HASH=${EDC_STATIC_API_TOKEN_HASH:-}
-      - EDC_STATIC_API_TOKEN_TENANT=${EDC_STATIC_API_TOKEN_TENANT:-standalone}
-      - EDC_STATIC_API_TOKEN_SCOPES=${EDC_STATIC_API_TOKEN_SCOPES:-translation:read,translation:submit,models:read,evidence:read,reviews:write,tenant:policy:read,tenant:policy:write,audit:read}
-      - EDC_STATIC_API_TOKEN_SUBJECT=${EDC_STATIC_API_TOKEN_SUBJECT:-local-staging-token}
-      - EDC_TRANSLATION_LOCAL_LLM_BASE_URL=${EDC_TRANSLATION_LOCAL_LLM_BASE_URL:-http://mock-llm.invalid/v1}
+      - EDC_TRANSLATION_POSTGRES_DSN=postgresql://edc:${EDC_TRANSLATION_POSTGRES_PASSWORD:-edc_translation_local_only}@postgres:5432/edc_translation
+      - EDC_AUTH_MODE=disabled
+      - EDC_TRANSLATION_LIVE_SMOKE=${EDC_TRANSLATION_LIVE_SMOKE:-0}
+      - EDC_TRANSLATION_LOCAL_LLM_BASE_URL=${EDC_TRANSLATION_LOCAL_LLM_BASE_URL:-}
       - EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS=${EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS:-}
+      - EDC_TRANSLATION_LOCAL_LLM_API_KEY=${EDC_TRANSLATION_LOCAL_LLM_API_KEY:-}
     ports:
       - "127.0.0.1:18080:8080"
     depends_on:
@@ -49,17 +49,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        EDC_TRANSLATION_INSTALL_PROFILE: production
     environment:
       - EDC_TRANSLATION_JOB_BACKEND=postgres
-      - EDC_TRANSLATION_QUEUE_BACKEND=postgres
-      - EDC_TRANSLATION_AUTH_STORE_BACKEND=postgres
-      - EDC_TRANSLATION_MODEL_REGISTRY_BACKEND=postgres
-      - EDC_TRANSLATION_POSTGRES_DSN=postgresql://edc:${EDC_TRANSLATION_POSTGRES_PASSWORD:?Set EDC_TRANSLATION_POSTGRES_PASSWORD}@postgres:5432/edc_translation
-      - EDC_AUTH_MODE=jwt_ldap
-      - EDC_DEPLOYMENT_ENV=approved_staging
-      - EDC_JWT_SECRET=${EDC_JWT_SECRET:?Set EDC_JWT_SECRET}
-      - EDC_TRANSLATION_LOCAL_LLM_BASE_URL=${EDC_TRANSLATION_LOCAL_LLM_BASE_URL:-http://mock-llm.invalid/v1}
+      - EDC_TRANSLATION_POSTGRES_DSN=postgresql://edc:${EDC_TRANSLATION_POSTGRES_PASSWORD:-edc_translation_local_only}@postgres:5432/edc_translation
+      - EDC_AUTH_MODE=disabled
+      - EDC_TRANSLATION_LIVE_SMOKE=${EDC_TRANSLATION_LIVE_SMOKE:-0}
+      - EDC_TRANSLATION_LOCAL_LLM_BASE_URL=${EDC_TRANSLATION_LOCAL_LLM_BASE_URL:-}
       - EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS=${EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS:-}
+      - EDC_TRANSLATION_LOCAL_LLM_API_KEY=${EDC_TRANSLATION_LOCAL_LLM_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

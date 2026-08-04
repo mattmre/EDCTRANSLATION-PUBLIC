@@ -12,9 +12,11 @@ from edc_translation.llm_live import (
     LOCAL_BASE_URL_ENV,
     LOCAL_LLM_API_KEY_ENV,
     LOCAL_MODEL_IDS_ENV,
+    _base_url_is_local,
     local_provider_config_status,
     split_model_ids,
     translate_with_openai_compatible_chat,
+    validate_local_provider_configuration,
 )
 from edc_translation.models import EngineCapability
 
@@ -42,13 +44,16 @@ class LocalOpenAICompatEngine(TranslationEngine):
         source_language: str,
         target_language: str,
     ) -> EngineTranslation:
-        base_url = os.environ.get(LOCAL_BASE_URL_ENV, "").strip()
-        model_ids = split_model_ids(os.environ.get(LOCAL_MODEL_IDS_ENV))
+        configuration = validate_local_provider_configuration(
+            require_model_ids=True,
+            require_live_gate=True,
+            reject_mock_runtime=True,
+        )
+        if not configuration.valid:
+            raise RuntimeError(configuration.reason)
+        base_url = configuration.base_url
+        model_ids = list(configuration.model_ids)
         api_key = os.environ.get(LOCAL_LLM_API_KEY_ENV, "").strip() or None
-        if not base_url:
-            raise RuntimeError(f"{LOCAL_BASE_URL_ENV} is unset")
-        if not model_ids:
-            raise RuntimeError(f"{LOCAL_MODEL_IDS_ENV} is unset")
         translated = translate_with_openai_compatible_chat(
             base_url=base_url,
             model_id=model_ids[0],
@@ -71,4 +76,13 @@ class LocalOpenAICompatEngine(TranslationEngine):
         }
 
     def configuration_status(self) -> dict[str, Any]:
-        return local_provider_config_status()
+        status = local_provider_config_status()
+        base_url = os.environ.get(LOCAL_BASE_URL_ENV, "").strip()
+        base_url_is_local = bool(base_url) and _base_url_is_local(base_url)
+        status["base_url_is_local"] = base_url_is_local
+        if base_url and not base_url_is_local:
+            status["base_url_reason"] = (
+                f"{LOCAL_BASE_URL_ENV} is not a loopback/local endpoint; "
+                "local_only retention is not honored"
+            )
+        return status

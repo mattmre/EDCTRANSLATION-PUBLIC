@@ -1,0 +1,9 @@
+--- a/config.json
++++ b/config.json
+@@ -1,5 +1,5 @@
+ {
+   "model_type": "marian",
+-  "max_length": 256,
++  "max_length": 512,
+   "vocab_size": 65000
+ }

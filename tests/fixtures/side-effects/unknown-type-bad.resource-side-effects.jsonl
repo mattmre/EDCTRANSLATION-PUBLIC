@@ -1,0 +1,1 @@
+{"type":"unicorn-cluster","name":"bhk-fake","purpose":"planted-drift fixture: type token not in enums/resource-side-effect-types.txt","create_cmd":"echo nope","cleanup_cmd":"echo nope","cleanup_status":"cleaned","cleanup_safety":"safe","requires_operator_approval":"no","observed_at_iso":"2026-05-13T14:32:00Z"}

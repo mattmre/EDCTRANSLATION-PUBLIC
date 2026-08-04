@@ -1,0 +1,39 @@
+{
+  "artifact_type": "edc_translation_product_e2e",
+  "status": "passed",
+  "reviewed_by": "codex-qa-sweep",
+  "timestamp": "2026-05-16T00:00:00Z",
+  "generated_by": "python -m pytest tests/test_e2e_demo.py",
+  "dataset": {
+    "name": "EDC_TRANSLATION CC0 smoke phrases",
+    "license": "CC0-1.0",
+    "source": "examples/e2e-demo/edc-translation-cc0-smoke.json",
+    "free_external_options": [
+      {
+        "name": "FLORES-200",
+        "license": "CC-BY-SA-4.0",
+        "url": "https://huggingface.co/datasets/facebook/flores"
+      },
+      {
+        "name": "Tatoeba text downloads",
+        "license": "CC-BY 2.0 FR",
+        "url": "https://tatoeba.org/en/downloads"
+      }
+    ]
+  },
+  "surfaces": [
+    "api",
+    "cli",
+    "mcp",
+    "python_client",
+    "custody_evidence",
+    "bhs_product_e2e"
+  ],
+  "commands": [
+    "python -m pytest tests/test_e2e_demo.py tests/test_bhs_rubric.py"
+  ],
+  "notes": [
+    "Local deterministic provider E2E evidence only.",
+    "Does not claim production/live BHS closure."
+  ]
+}

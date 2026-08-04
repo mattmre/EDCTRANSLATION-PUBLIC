@@ -1,0 +1,159 @@
+{
+  "scenarios": [
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 0,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "clean-no-decisions",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "single-allow-mit-license",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 1,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "single-deny-agpl-license",
+      "r74c_outcome": "FAIL"
+    },
+    {
+      "expected_cost_usd_total": 0.01,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 1,
+      "name": "paid-api-without-approval",
+      "r74c_outcome": "FAIL"
+    },
+    {
+      "expected_cost_usd_total": 0.01,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "paid-api-with-approval",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 10.5,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "cost-cap-breached",
+      "r74c_outcome": "FAIL"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "egress-allowlist-allow",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 1,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "egress-allowlist-deny",
+      "r74c_outcome": "FAIL"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "egress-denylist-warn",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 1,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "egress-denylist-deny",
+      "r74c_outcome": "FAIL"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 1,
+      "name": "model-license-requires-approval",
+      "r74c_outcome": "FAIL"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "model-license-with-approval",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.5,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "operator-exception-overrides",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "free-public-download-allow",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 1,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "cloud-service-warn",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 1.0,
+      "expected_decisions_count": 3,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "mixed-realistic",
+      "r74c_outcome": "PASS"
+    },
+    {
+      "expected_cost_usd_total": 0.0,
+      "expected_decisions_count": 0,
+      "expected_deny_total": 0,
+      "expected_exit_code": 0,
+      "expected_require_approval_total": 0,
+      "name": "corrupt-fixture-unparseable-body",
+      "r74c_outcome": "PASS"
+    }
+  ],
+  "schema_version": "1.0",
+  "source": "tests/fixtures/external-policy/_build_fixtures.py"
+}

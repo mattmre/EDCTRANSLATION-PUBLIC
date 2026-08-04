@@ -1,0 +1,71 @@
+# Single-machine durable path: API + worker + Postgres.
+# Same engine and fail-closed controls as cluster mode; simpler topology (S1).
+# Not production evidence. Auth disabled for local operator smoke only.
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    environment:
+      POSTGRES_USER: edc
+      POSTGRES_PASSWORD: ${EDC_TRANSLATION_POSTGRES_PASSWORD:-edc_translation_local_only}
+      POSTGRES_DB: edc_translation
+    ports:
+      - "127.0.0.1:15434:5432"
+    volumes:
+      - single_machine_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edc"]
+      interval: 5s
+      timeout: 5s
+      retries: 8
+    mem_limit: 512m
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        EDC_TRANSLATION_INSTALL_PROFILE: production
+    environment:
+      EDC_TRANSLATION_JOB_BACKEND: postgres
+      EDC_TRANSLATION_POSTGRES_DSN: postgresql://edc:${EDC_TRANSLATION_POSTGRES_PASSWORD:-edc_translation_local_only}@postgres:5432/edc_translation
+      EDC_AUTH_MODE: disabled
+      EDC_TRANSLATION_LEASE_TTL_SECONDS: "900"
+      EDC_TRANSLATION_LEASE_HEARTBEAT_SECONDS: "300"
+      EDC_TRANSLATION_PROCESSING_DEADLINE_SECONDS: "900"
+      EDC_TRANSLATION_REAP_INTERVAL_SECONDS: "30"
+    ports:
+      - "127.0.0.1:18084:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["uvicorn", "edc_translation.api:app", "--host", "0.0.0.0", "--port", "8080"]
+    mem_limit: 512m
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        EDC_TRANSLATION_INSTALL_PROFILE: production
+    environment:
+      EDC_TRANSLATION_JOB_BACKEND: postgres
+      EDC_TRANSLATION_POSTGRES_DSN: postgresql://edc:${EDC_TRANSLATION_POSTGRES_PASSWORD:-edc_translation_local_only}@postgres:5432/edc_translation
+      EDC_AUTH_MODE: disabled
+      EDC_TRANSLATION_LEASE_TTL_SECONDS: "900"
+      EDC_TRANSLATION_LEASE_HEARTBEAT_SECONDS: "300"
+      EDC_TRANSLATION_PROCESSING_DEADLINE_SECONDS: "900"
+      EDC_TRANSLATION_REAP_INTERVAL_SECONDS: "30"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - edc-translation-worker
+      - --queue-backend
+      - postgres
+      - --health-port
+      - "8082"
+    mem_limit: 512m
+
+volumes:
+  single_machine_pg:

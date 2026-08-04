@@ -1,0 +1,77 @@
+compiler_version: '1.0'
+rows:
+- acceptance_evidence: compile produces expected-fixture byte-equal output
+  blocker_type: null
+  downstream_dependencies:
+  - R-EXAMPLE-B-1
+  - R-EXAMPLE-C-1
+  evidence_tier_min: unit-test-with-prod-import
+  local_vs_production: local
+  phase_id: PHASE-EXAMPLE
+  requirement_id: R-EXAMPLE-A-1
+  source_doc: docs/example-phase-doc.md
+  source_line: 20
+  source_section: Phase EXAMPLE -- the A/B/C/D/E acceptance test / R-EXAMPLE-A-1 First requirement
+  status: satisfied
+  test_harness_path: v3.5/tests/test_issue_38_compile_phase_criteria.py
+  unit: pr
+  unit_source: rulebook v3.5 Section 4
+- acceptance_evidence: every negative fixture exits non-zero with a named field
+  blocker_type: null
+  downstream_dependencies:
+  - R-EXAMPLE-D-1
+  evidence_tier_min: unit-test-with-prod-import
+  local_vs_production: local
+  phase_id: PHASE-EXAMPLE
+  requirement_id: R-EXAMPLE-B-1
+  source_doc: docs/example-phase-doc.md
+  source_line: 33
+  source_section: Phase EXAMPLE -- the A/B/C/D/E acceptance test / R-EXAMPLE-B-1 Second requirement
+  status: satisfied
+  test_harness_path: v3.5/tests/test_issue_38_compile_phase_criteria.py
+  unit: scenario
+  unit_source: 'issue #38 acceptance criteria'
+- acceptance_evidence: re-running compiler 10x yields one md5 (deterministic)
+  blocker_type: null
+  downstream_dependencies: []
+  evidence_tier_min: unit-test-with-prod-import
+  local_vs_production: local
+  phase_id: PHASE-EXAMPLE
+  requirement_id: R-EXAMPLE-C-1
+  source_doc: docs/example-phase-doc.md
+  source_line: 46
+  source_section: Phase EXAMPLE -- the A/B/C/D/E acceptance test / R-EXAMPLE-C-1 Third requirement
+  status: in-progress
+  test_harness_path: v3.5/tests/test_issue_38_compile_phase_criteria.py
+  unit: test
+  unit_source: rulebook v3.5 Section 4
+- acceptance_evidence: schema self-check rejects rows missing acceptance_evidence
+  blocker_type: null
+  downstream_dependencies:
+  - R-EXAMPLE-E-1
+  evidence_tier_min: unit-test-with-prod-import
+  local_vs_production: local
+  phase_id: PHASE-EXAMPLE
+  requirement_id: R-EXAMPLE-D-1
+  source_doc: docs/example-phase-doc.md
+  source_line: 59
+  source_section: Phase EXAMPLE -- the A/B/C/D/E acceptance test / R-EXAMPLE-D-1 Fourth requirement
+  status: not-started
+  test_harness_path: v3.5/tests/test_issue_38_compile_phase_criteria.py
+  unit: scenario
+  unit_source: 'issue #38 acceptance criteria'
+- acceptance_evidence: L13 trap fires when PR body claims compile but no diff
+  blocker_type: dependency
+  downstream_dependencies: []
+  evidence_tier_min: unit-test-with-prod-import
+  local_vs_production: local
+  phase_id: PHASE-EXAMPLE
+  requirement_id: R-EXAMPLE-E-1
+  source_doc: docs/example-phase-doc.md
+  source_line: 72
+  source_section: Phase EXAMPLE -- the A/B/C/D/E acceptance test / R-EXAMPLE-E-1 Fifth requirement
+  status: blocked
+  test_harness_path: v3.5/tests/test_issue_38_compile_phase_criteria.py
+  unit: pr
+  unit_source: rulebook v3.5 Section 4
+schema_version: '1.0'

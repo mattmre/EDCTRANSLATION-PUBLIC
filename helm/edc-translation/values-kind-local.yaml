@@ -13,7 +13,8 @@
 #      or `ollama serve` + pull a model, it usually listens on 11434; use a proxy
 #        or set --port 8081.
 #   2. Verify from host: curl http://localhost:8081/v1/models
-#   3. Build/load image: docker build -t edc-translation:local .
+#   3. Build/load image:
+#        docker build --build-arg EDC_TRANSLATION_INSTALL_PROFILE=base -t edc-translation:local .
 #      - For kind: kind load docker-image edc-translation:local --name edc-k8s-local
 #      - For Docker Desktop K8s: image is automatically visible.
 #   4. (Optional) Determine best hostIP for your setup:
@@ -24,7 +25,9 @@
 #   helm upgrade --install edc-translation-local ./helm/edc-translation \
 #     -f ./helm/edc-translation/values-kind-local.yaml \
 #     --namespace edc-local --create-namespace \
-#     --set localLlm.modelIds="your-model-id-here" \
+#     --set localLlm.enabled=true \
+#     --set localLlm.baseUrl="http://host.docker.internal:8081" \
+#     --set-string localLlm.modelIds="the-exact-id-from-v1-models" \
 #     # --set hostAccess.hostIP=172.17.0.1   # if the default doesn't work
 #
 # Then test from inside cluster:
@@ -36,7 +39,8 @@
 # Jobs submitted via API or mcp will be processed by the worker pod if they specify
 # provider_id: local_openai_compat (or default in some paths).
 #
-# See values-staging.yaml and values-production.yaml for durable platform shapes.
+# See also: scripts/capture-overnight-kind-evidence.py for heavier evidence runs,
+# and values-kind-overnight.yaml for operator CR shapes.
 
 platform:
   production: false
@@ -88,11 +92,11 @@ gpuProfile:
       resources: {}
 
 localLlm:
-  enabled: true
+  # Opt in only after the runtime is running and its exact /v1/models ID is known.
+  enabled: false
   baseUrl: "http://host.docker.internal:8081"
-  # Fill with the actual model ID(s) your :8081 server advertises (from /v1/models "id").
-  # Comma separated. Leave empty to let the client auto-discover first model.
-  modelIds: "example-local-model"   # <-- CHANGE ME to match your running model
+  # Fill via --set-string with the exact model ID(s) your :8081 server advertises.
+  modelIds: ""
 
 hostAccess:
   enabled: true
@@ -110,8 +114,7 @@ modelCache:
 networkPolicy:
   enabled: false   # simplest for local host egress; set true + egressAllowAll=true if you prefer
 
-# No durable infra for pure local functional test. Enable durable services in
-# staging or production values.
+# No durable infra for pure local functional test (enable in overnight or staging values)
 cnpg:
   enabled: false
 strimzi:

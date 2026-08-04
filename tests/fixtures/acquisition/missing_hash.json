@@ -1,0 +1,18 @@
+{
+  "artifact_id": "huggingface.co/google/mt5-base",
+  "source_url": "https://huggingface.co/google/mt5-base/resolve/main/pytorch_model.bin",
+  "revision": "f3ddc8e9c4d3aa3efb1d3c7f2e1a0b9c8d7e6f5a",
+  "cache_path": ".cache/huggingface/hub/models--google--mt5-base/snapshots/f3ddc8e9/pytorch_model.bin",
+  "acquisition_command": "huggingface_hub.hf_hub_download(repo_id='google/mt5-base', filename='pytorch_model.bin', revision='f3ddc8e9')",
+  "provenance_status": "cache_only",
+  "license": null,
+  "operator_approval_ref": null,
+  "fixture_use": null,
+  "attempts": [
+    {
+      "route": "library_normal",
+      "outcome": "success",
+      "ts": "2026-05-14T09:30:00Z"
+    }
+  ]
+}

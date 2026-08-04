@@ -1,0 +1,1 @@
+{"ts": "2026-05-13T12:00:00.000Z", "record_kind": "score_init", "pr_ref": "branch:claude/issue-37-wrong-crit", "criterion": "bhs_e2e", "delta_from": 0, "delta_to": 80, "evidence_kind": "rubric_recompute", "evidence_ref": "tests/fixtures/bhs-ledger/wrong_criterion.jsonl", "why_other_unchanged": [], "reviewer_agent": "fixture-author", "crc32": "650a58c9"}

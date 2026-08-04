@@ -1,0 +1,1 @@
+{"type":"docker-container","name":"bhk-declared","purpose":"planted-drift fixture: declared but observed has an extra entry","create_cmd":"docker run --rm -d --name bhk-declared alpine sleep 60","cleanup_cmd":"docker rm -f bhk-declared","cleanup_status":"cleaned","cleanup_safety":"destructive-to-harness","requires_operator_approval":"no","observed_at_iso":"2026-05-13T14:32:00Z"}

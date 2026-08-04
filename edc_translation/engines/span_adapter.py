@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from edc_translation.models import SpanTranslation
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 def translate_spans(
     engine: "TranslationEngine",
-    spans: list[Mapping[str, Any]],
+    spans: Sequence[Mapping[str, Any]],
     src: str,
     tgt: str,
     glossary: Any | None = None,

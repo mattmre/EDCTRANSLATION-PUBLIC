@@ -1,0 +1,33 @@
+# Conservative DGX Spark / dense-GPU coexistence profile (Track E / Phase 10).
+# Enable with:
+#   helm upgrade --install edc-translation ./helm/edc-translation \
+#     -f values.yaml -f values-spark-share.yaml \
+#     --set worker.enabled=true
+#
+# This is chart configuration only. It is NOT production/live BHS evidence and
+# does not imply hardware smoke or claimable_100.
+
+footprint:
+  enabled: true
+  mode: share
+  maxCpu: "4"
+  maxMemory: 16Gi
+  maxGpu: "1"
+  maxPods: "12"
+  maxLoadedModelsCap: 1
+
+drain:
+  enabled: true
+  terminationGracePeriodSeconds: 960
+  preStopSleepSeconds: 15
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+worker:
+  # Caller still decides whether to enable the worker Deployment.
+  replicaCount: 1
+
+keda:
+  # Prefer off in share mode unless lag-based scale is reviewed for GPU budget.
+  enabled: false

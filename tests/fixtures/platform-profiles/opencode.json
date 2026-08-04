@@ -1,0 +1,20 @@
+{
+  "platform_name": "opencode",
+  "platform_version": "opencode-cli-0.x",
+  "model_family": null,
+  "capabilities": {
+    "shell_access": "available",
+    "filesystem_access": "available",
+    "network_access": "available",
+    "scm_access": "available",
+    "browser_automation": "unavailable",
+    "spawn_fresh_agent": "unavailable",
+    "different_model_family": "unknown",
+    "schedule_long_haul": "unavailable",
+    "approval_escalation": "unknown",
+    "artifact_persistence": "available"
+  },
+  "model_stack_present": true,
+  "degraded_mode": true,
+  "degraded_reason": "limited harness; spawn_fresh_agent unavailable and model_family unknown -- opencode runs as a single CLI session against an operator-supplied model endpoint; R40b cannot prove the reviewer is a fresh agent without an external orchestrator."
+}

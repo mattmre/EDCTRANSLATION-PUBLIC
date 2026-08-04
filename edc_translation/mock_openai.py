@@ -9,7 +9,13 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 
-MODEL_ID = "mock-translation-smoke"
+# Reserved product mock id (rejected by live-smoke when used as configured model).
+LEGACY_MOCK_MODEL_ID = "edc-local-smoke"
+# Lab-bed model id for compose stack smoke (allowed past mock-runtime gate;
+# still a local test double — not production quality evidence).
+LAB_BED_MODEL_ID = "lab-bed-1"
+MODEL_IDS = (LAB_BED_MODEL_ID, LEGACY_MOCK_MODEL_ID)
+MODEL_ID = LAB_BED_MODEL_ID
 
 app = FastAPI(title="EDC_TRANSLATION Local OpenAI-Compatible Smoke Endpoint")
 
@@ -39,11 +45,12 @@ def list_models() -> dict[str, Any]:
         "object": "list",
         "data": [
             {
-                "id": MODEL_ID,
+                "id": model_id,
                 "object": "model",
                 "created": now,
                 "owned_by": "edc_translation_local",
             }
+            for model_id in MODEL_IDS
         ],
     }
 

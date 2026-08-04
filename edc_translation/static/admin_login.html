@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EDC_TRANSLATION Admin Login</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1rem; background: #f5f7fa; color: #17202a; }
+      main { background: white; border: 1px solid #ccd3da; border-radius: .5rem; padding: 1.5rem; }
+      label, input, button { display: block; width: 100%; box-sizing: border-box; }
+      input, button { margin-top: .5rem; padding: .75rem; }
+      button { cursor: pointer; }
+      #status { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Admin session</h1>
+      <p>In standalone_jwt mode, enter an approved access token once. It is exchanged for an HttpOnly, same-site browser session and is not stored by this page. Static auth is bearer-only and does not support browser sessions.</p>
+      <form id="login">
+        <label>Access token<input name="token" type="password" required autocomplete="off"></label>
+        <button type="submit">Start session</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script>
+      const form = document.querySelector("#login");
+      const status = document.querySelector("#status");
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const input = form.elements.token;
+        const token = String(input.value || "").trim();
+        input.value = "";
+        status.textContent = "Starting session…";
+        try {
+          const response = await fetch("/api/v1/translation/session", {
+            method: "POST",
+            credentials: "include",
+            headers: {"content-type": "application/json"},
+            body: JSON.stringify({token}),
+          });
+          if (!response.ok) {
+            throw new Error(`Session request failed (${response.status})`);
+          }
+          window.location.assign("/api/v1/translation/admin");
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : "Session request failed";
+        }
+      });
+    </script>
+  </body>
+</html>

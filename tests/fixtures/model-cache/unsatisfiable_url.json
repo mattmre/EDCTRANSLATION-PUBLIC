@@ -1,0 +1,18 @@
+{
+  "manifest_version": "v3.5",
+  "artifacts": [
+    {
+      "artifact_id": "example.invalid/no-such-thing",
+      "source_model_id": "no-such-org/no-such-model",
+      "revision": "deadbeef00000000000000000000000000000000",
+      "download_command": "curl -fL https://no-such-host.invalid/foo -o models/foo.bin",
+      "hash_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "license": "Apache-2.0",
+      "cache_path": "models/foo.bin",
+      "ignored_because": "binary_size",
+      "ignored_because_detail": null,
+      "verification_command": "sha256sum models/foo.bin | cut -d' ' -f1",
+      "source_url": "https://no-such-host.invalid/foo"
+    }
+  ]
+}

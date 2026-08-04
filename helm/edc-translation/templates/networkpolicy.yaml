@@ -46,10 +46,10 @@ spec:
               {{- toYaml . | nindent 14 }}
       ports:
         - protocol: TCP
-          port: http
-        {{- if $.Values.mcp.enabled }}
+          port: {{ $.Values.observability.metricsPort }}
+        {{- if $.Values.worker.enabled }}
         - protocol: TCP
-          port: {{ $.Values.mcp.service.port }}
+          port: {{ $.Values.worker.healthPort }}
         {{- end }}
     {{- end }}
   egress:

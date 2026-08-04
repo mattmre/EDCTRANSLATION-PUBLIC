@@ -1,0 +1,23 @@
+{
+  "phases": [
+    {"phase_id": "phase_a", "phase_name": "Discovery", "local_score": 100, "production_score": 100, "threshold": 90, "in_scope": true, "pass_status": "passed"},
+    {"phase_id": "phase_b", "phase_name": "Build",     "local_score": 100, "production_score": 100, "threshold": 90, "in_scope": true, "pass_status": "passed"},
+    {"phase_id": "phase_c", "phase_name": "Validate",  "local_score": 70,  "production_score": 0,   "threshold": 90, "in_scope": true, "pass_status": "partial"},
+    {"phase_id": "phase_d", "phase_name": "Stage",     "local_score": 100, "production_score": 80,  "threshold": 90, "in_scope": true, "pass_status": "passed"},
+    {"phase_id": "phase_e", "phase_name": "Deploy",    "local_score": 100, "production_score": 60,  "threshold": 90, "in_scope": true, "pass_status": "passed"}
+  ],
+  "weakest_local_phase_id": "phase_c",
+  "weakest_production_phase_id": "phase_c",
+  "aggregate_local": 99,
+  "aggregate_production": 68,
+  "controlling_score_id": "weakest_local",
+  "cap_reason": "weakest_local_below_threshold",
+  "categories": [
+    {"category_id": "pr_ready",              "score": 99, "threshold": 100, "in_scope": true, "controlling": false},
+    {"category_id": "local_ready",           "score": 99, "threshold": 100, "in_scope": true, "controlling": false},
+    {"category_id": "product_e2e_ready",     "score": 80, "threshold": 100, "in_scope": true, "controlling": false},
+    {"category_id": "production_live_ready", "score": 70, "threshold": 100, "in_scope": true, "controlling": true},
+    {"category_id": "program_complete",      "score": 70, "threshold": 100, "in_scope": false, "controlling": false}
+  ],
+  "lowest_relevant_score": {"category_id": "production_live_ready", "score": 70}
+}

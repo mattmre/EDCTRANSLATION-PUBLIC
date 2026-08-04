@@ -1,0 +1,9 @@
+Example Custom License (synthetic — for fixture custom_attached_with_file.json only).
+
+This file exists ONLY to satisfy the license_file_ref existence + non-empty
+check in verify_model_license_chain.py. No claims of legal validity are made.
+The fixture proves the structural shape: a `custom-attached` license points
+at a committed file the validator can read.
+
+Permission is granted, free of charge, to use this synthetic text in tests
+within the Brutal Honesty Kit repository. No other rights are granted.

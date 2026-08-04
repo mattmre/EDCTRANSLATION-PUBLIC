@@ -1,0 +1,25 @@
+schema_version: "1"
+
+network:
+  egress_mode: allowlist
+  allowlist_hosts:
+    - "pypi.org"
+    - "*.githubusercontent.com"
+  denylist_hosts: []
+  warn_on_new_host: true
+
+cost:
+  per_run_usd_cap: 5.00
+  paid_api_requires_approval: true
+  free_quota_warn_pct: 80
+
+license:
+  acceptlist_spdx:
+    - MIT
+    - Apache-2.0
+  denylist_spdx:
+    - AGPL-3.0
+  model_license_requires_approval: true
+  dataset_license_requires_approval: true
+
+exceptions: []

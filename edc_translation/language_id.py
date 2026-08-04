@@ -53,7 +53,7 @@ def _detect_with_fasttext(
     if not path.is_file():
         return None
     try:
-        import fasttext  # type: ignore[import-not-found]
+        import fasttext  # type: ignore[import-untyped]
     except ImportError:
         return None
     model = fasttext.load_model(str(path))

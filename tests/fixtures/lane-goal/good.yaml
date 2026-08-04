@@ -1,0 +1,18 @@
+schema_version: "1.0"
+lane_id: "lane-translation-engine-v2"
+active_goal: |
+  Ship phases 1-5 of the translation-engine plan: every PR in lane-plan.yaml
+  reaches BHS_OFFICIAL=100 with severity=none, and the phase-5 boundary
+  smoke against tests/fixtures/end-to-end/full-pipeline.json exits 0.
+stop_conditions:
+  - kind: "all_phases_complete"
+    detail: "Every phase listed in lane-plan.yaml has a phase_boundary event in lane-history.jsonl with aggregate_smoke_exit: 0."
+  - kind: "block_flag_blocked"
+    detail: "check_block_flag.py reports BLOCKED -- only Carried Debt drain work permitted."
+  - kind: "operator_requested_pause"
+    detail: "Operator emits lane_pause with cause: operator:requested_pause."
+  - kind: "impossibility_packet"
+    detail: "A critical-path item produced an impossibility_packet (issue #6 IMPOSSIBILITY_GATE)."
+heartbeat_interval_seconds: 300
+next_action: |
+  Open PR for phase-2 pr_index=6 (translate_chunk_streaming).

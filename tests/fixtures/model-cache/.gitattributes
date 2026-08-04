@@ -1,0 +1,5 @@
+# Force binary handling on the sample-output.bin fixture so git's CRLF
+# auto-normalization on Windows checkouts does not change the bytes
+# (the test asserts a fixed sha256 against the file contents -- a CRLF
+# rewrite would break the assertion).
+*.bin binary

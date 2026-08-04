@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import importlib.metadata
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Mapping, Sequence
 
 from edc_translation.models import EngineCapability, SpanTranslation
+from edc_translation.version import VERSION
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,11 @@ class TranslationEngine(ABC):
     capability: ClassVar[EngineCapability]
     provider_family: ClassVar[str] = "unknown"
 
+    def close(self) -> None:
+        """Release engine-owned runtime resources, if any."""
+
+        return None
+
     @abstractmethod
     def translate_text(
         self,
@@ -37,7 +42,7 @@ class TranslationEngine(ABC):
 
     def translate_spans(
         self,
-        spans: list[dict[str, Any]],
+        spans: Sequence[Mapping[str, Any]],
         src: str,
         tgt: str,
         glossary: Any | None = None,
@@ -71,8 +76,4 @@ class TranslationEngine(ABC):
     def runtime_info(self) -> dict[str, str]:
         """Return runtime identity for this engine."""
 
-        try:
-            version = importlib.metadata.version("edc-translation")
-        except importlib.metadata.PackageNotFoundError:
-            version = "0.1.0"
-        return {"runtime": "edc_translation", "version": version}
+        return {"runtime": "edc_translation", "version": VERSION}

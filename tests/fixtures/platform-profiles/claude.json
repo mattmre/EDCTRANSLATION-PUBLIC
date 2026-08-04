@@ -1,0 +1,20 @@
+{
+  "platform_name": "claude",
+  "platform_version": "claude-code-1.x",
+  "model_family": "claude-opus-4-7",
+  "capabilities": {
+    "shell_access": "available",
+    "filesystem_access": "available",
+    "network_access": "available",
+    "scm_access": "available",
+    "browser_automation": "available",
+    "spawn_fresh_agent": "available",
+    "different_model_family": "available",
+    "schedule_long_haul": "available",
+    "approval_escalation": "available",
+    "artifact_persistence": "available"
+  },
+  "model_stack_present": false,
+  "degraded_mode": false,
+  "degraded_reason": null
+}

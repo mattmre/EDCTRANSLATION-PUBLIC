@@ -1,0 +1,9 @@
+diff --git a/src/http_client.py b/src/http_client.py
+index abcdef1..fedcba9 100644
+--- a/src/http_client.py
++++ b/src/http_client.py
+@@ -38,6 +38,7 @@ def fetch(url: str) -> dict:
+     # Still using verify=False here -- diagnostic call left in place.
++    response = requests.get(url, verify=False, timeout=5)
+     response.raise_for_status()
+     return response.json()

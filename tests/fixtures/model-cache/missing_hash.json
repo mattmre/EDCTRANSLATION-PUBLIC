@@ -1,0 +1,16 @@
+{
+  "manifest_version": "v3.5",
+  "artifacts": [
+    {
+      "artifact_id": "huggingface.co/Helsinki-NLP/opus-mt-en-de",
+      "source_model_id": "Helsinki-NLP/opus-mt-en-de",
+      "revision": "1234abcd5678efff90112233445566778899aabb",
+      "download_command": "huggingface-cli download Helsinki-NLP/opus-mt-en-de --revision 1234abcd --local-dir models/opus-mt-en-de",
+      "license": "Apache-2.0",
+      "cache_path": "models/opus-mt-en-de/pytorch_model.bin",
+      "ignored_because": "binary_size",
+      "ignored_because_detail": null,
+      "verification_command": "sha256sum models/opus-mt-en-de/pytorch_model.bin | cut -d' ' -f1"
+    }
+  ]
+}

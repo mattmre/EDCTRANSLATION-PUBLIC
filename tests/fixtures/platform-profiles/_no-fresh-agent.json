@@ -1,0 +1,20 @@
+{
+  "platform_name": "claude",
+  "platform_version": "claude-code-1.x-restricted",
+  "model_family": "claude-opus-4-7",
+  "capabilities": {
+    "shell_access": "available",
+    "filesystem_access": "available",
+    "network_access": "available",
+    "scm_access": "available",
+    "browser_automation": "unavailable",
+    "spawn_fresh_agent": "unavailable",
+    "different_model_family": "unavailable",
+    "schedule_long_haul": "unavailable",
+    "approval_escalation": "unavailable",
+    "artifact_persistence": "available"
+  },
+  "model_stack_present": true,
+  "degraded_mode": true,
+  "degraded_reason": "spawn_fresh_agent unavailable; this profile models a same-platform single-session run where the reviewer cannot be a fresh agent. R40c MUST FAIL when this profile is the implementer profile and BHS_TIER_B_REVIEW_SEPARATION: same-agent."
+}

@@ -1,0 +1,3 @@
+# drift-LC-018
+
+parent-resumption-packet sidecar_charter_close_sha=f7f7..; merge-log charter_close.final_charter_sha=f6f6...

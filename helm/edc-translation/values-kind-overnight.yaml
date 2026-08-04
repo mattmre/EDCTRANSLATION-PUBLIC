@@ -1,0 +1,137 @@
+# values-kind-overnight.yaml
+# Dedicated values for EDC_TRANSLATION overnight BHS autonomous evidence capture
+# in a disposable kind cluster (ocr-bhs-overnight).
+# Produces "local-staging-candidate" typed evidence artifacts only.
+# Reviewed by: overnight-autonomous-agent
+# Never used for production claims.
+
+platform:
+  production: false
+  environment: local-staging-candidate
+
+replicaCount: 1
+
+image:
+  repository: edc-translation
+  tag: local
+  pullPolicy: Never
+
+auth:
+  mode: disabled
+
+networkPolicy:
+  enabled: true
+  egressAllowAll: false
+
+mcp:
+  enabled: true
+  replicaCount: 1
+  runtimeHttpServerVerified: true
+
+worker:
+  enabled: true
+  replicaCount: 1
+  runtimeAdapterVerified: true
+  queueBackend: local   # no Strimzi in minimal kind; durable postgres later
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+gpuProfile:
+  # Use cpu for functional smoke/rollout (worker with GPU profile would require
+  # nvidia.com/gpu resource + device plugin + node label; we capture shape
+  # separately and attempt plugin install for evidence).
+  selected: local-cpu
+  # To exercise gpu shape evidence, helm template or a parallel deploy can use
+  # --set gpuProfile.selected=gpu-1x16 and record pending/scheduling intent.
+  profiles:
+    local-cpu:
+      ct2Device: cpu
+      maxLoadedModels: 0
+      nodeSelector: {}
+      tolerations: []
+      resources: {}
+
+modelCache:
+  enabled: false
+
+# Enable operator CR shapes (tiny for kind) so that TRANSLATION_*_EVIDENCE
+# can be generated from real applied CRs + values provenance.
+cnpg:
+  enabled: true
+  clusterName: edc-translation-postgres
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16@sha256:51e1f280076dd6eafd4e2ccc16edbeb8cb62c9b2623e79ed0609965151e79bd6
+  database: edc_translation
+  owner: edc_translation
+  storage:
+    size: 1Gi
+  pooler:
+    enabled: false
+  backups:
+    enabled: true
+    immediate: false
+    schedule: "0 0 3 * * *"
+
+strimzi:
+  enabled: true
+  clusterName: edc-translation-kafka
+  version: "4.2.0"
+  replicas: 1
+  minInSyncReplicas: 1
+  storage:
+    size: 1Gi
+  zookeeper:
+    replicas: 1
+    storage:
+      size: 512Mi
+  topics:
+    translation-jobs:
+      partitions: 1
+      replicas: 1
+    translation-segments:
+      partitions: 3
+      replicas: 1
+    translation-results:
+      partitions: 3
+      replicas: 1
+    translation-dlq:
+      partitions: 1
+      replicas: 1
+
+keda:
+  enabled: true
+  pollingInterval: 30
+  cooldownPeriod: 60
+  minReplicaCount: 0
+  maxReplicaCount: 2
+  postgres:
+    enabled: true
+    connectionFromSecret: edc-translation-postgres-app
+    connectionSecretKey: dsn
+    query: "SELECT count(*) FROM translation_work_queue WHERE status = 'queued'"
+    targetQueryValue: "1"
+  kafka:
+    bootstrapServers: "edc-translation-kafka-kafka-bootstrap:9092"  # placeholder for CR shape in kind staging evidence; real in prod
+    topic: translation-jobs
+    consumerGroup: edc-translation-workers
+    lagThreshold: "5"
+
+# Keep ingress false for kind (no ingress controller by default)
+ingress:
+  enabled: false
+
+# Service account + rbac on (chart defaults do this when rbac.create)
+rbac:
+  create: true
+serviceAccount:
+  create: true
+  automountServiceAccountToken: false
+
+# Minimal for evidence; prod would add secretManager, ArgoCD, etc.
+secretManager:
+  enabled: false
