@@ -1,85 +1,67 @@
 # Use Cases
 
-EDC Translation is best for teams that already have text or document-span output and need a governed translation layer around it. It is not an OCR engine and it is not a managed translation marketplace.
+> **Canonical detailed use cases:** [docs/user/03-use-cases.md](user/03-use-cases.md)
+> (twelve full scenarios with workflows, success criteria, and pitfalls).
 
-## 1. Contract Smoke Testing
+EDC Translation is for teams that already have text or document-span output and
+need a **governed translation layer**. It is not an OCR engine and not a managed
+translation marketplace.
 
-| Field | Details |
-|---|---|
-| User | Developer integrating a document-processing pipeline. |
-| Problem | The upstream system needs proof that its `DocumentBundle v1` output can be translated and consumed downstream. |
-| Workflow | Run the deterministic provider against a fixture and validate the returned `TranslationBundle v1`. |
-| Command | `edc-translation translate tests/fixtures/edc_contracts/document-bundle-v1.valid.json --target fr --provider deterministic_ci` |
-| Success | Output validates, span IDs are preserved, provider metadata is present, and no external services are used. |
+## Snapshot index
 
-## 2. Local API Integration
+| # | Use case | Start with |
+|---|----------|------------|
+| 1 | Contract smoke / CI | `deterministic_ci` + fixture translate |
+| 2 | Local product API | Uvicorn + jobs/text or bundles |
+| 3 | OCR-adjacent sidecar | DocumentBundle POST → poll → bundle |
+| 4 | Multilingual review | Glossaries + instruction sets + review API |
+| 5 | Folder batch | Files batch API + batch root jail |
+| 6 | Agent / MCP tools | MCP stdio or HTTP |
+| 7 | Local model evaluation | runtime-readiness + rank-local-models |
+| 8 | Durable multi-worker farm | Postgres + workers |
+| 9 | Staging live testing | [setup/13-staging-production-test-deploy](setup/13-staging-production-test-deploy.md) |
+| 10 | Air-gapped offline | CT2 only, no live smoke |
+| 11 | Glossary / terminology control | Policy default glossary_ids |
+| 12 | Multi-target rollout | One job per target language |
 
-| Field | Details |
-|---|---|
-| User | Application developer. |
-| Problem | A product needs a local translation API during feature development. |
-| Workflow | Start Uvicorn, submit raw text or bundles, retrieve job state and bundles. |
-| Best provider | `deterministic_ci` for tests; `local_openai_compat` or CT2 adapters after model review. |
-| Success | The app can handle job IDs, completed bundles, failures, and provider metadata. |
+## Minimal examples
 
-## 3. Multilingual Review Pipeline
+### Contract smoke
 
-| Field | Details |
-|---|---|
-| User | Review workflow owner. |
-| Problem | Reviewers need translated text while preserving source span identity and custody references. |
-| Workflow | Submit structured bundles, retrieve translated spans, record review decisions, export evidence metadata. |
-| Success | Every translated span maps back to a source span, page, bounding box, source language, target language, provider, and quality score. |
+```bash
+edc-translation translate \
+  tests/fixtures/edc_contracts/document-bundle-v1.valid.json \
+  --target fr --provider deterministic_ci
+```
 
-## 4. Local Model Evaluation
+### Local API text job
 
-| Field | Details |
-|---|---|
-| User | Model owner or ML platform engineer. |
-| Problem | Candidate local runtimes need a small, controlled probe before being wired into workflows. |
-| Workflow | Configure local runtime variables, run `runtime-readiness`, run tiny live smoke, then compare local model ranking. |
-| Success | The runtime reports `/v1/models`, selected models answer bounded prompts, and failures do not expose secrets. |
+```bash
+curl -fsS -X POST http://127.0.0.1:8080/api/v1/translation/jobs/text \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "text": "Hello world.",
+    "source_language": "en",
+    "target_language": "fr",
+    "provider_id": "deterministic_ci"
+  }'
+```
 
-## 5. Folder-Based Text Translation
+### Batch intent (auth + root jail in shared environments)
 
-| Field | Details |
-|---|---|
-| User | Operator, analyst, or support engineer. |
-| Problem | A directory of text files needs translated output while preserving relative structure. |
-| Workflow | Submit a batch file job with source path, output directory, encoding settings, and sidecar bundle options. |
-| Success | Translated files, optional JSON sidecars, logs, and manifest are written to the output directory. |
+```text
+POST /api/v1/translation/files/batch
+  source_dir, output_dir, languages, provider_id,
+  write_translation_bundles, write_manifest
+```
 
-## 6. Agent Or Automation Tooling
+## Honesty
 
-| Field | Details |
-|---|---|
-| User | Automation engineer or agent developer. |
-| Problem | A tool runner needs a bounded translation interface with discoverable schemas. |
-| Workflow | Use `edc-translation-mcp --list-tools` or run the MCP HTTP wrapper locally. |
-| Success | Tool calls return JSON objects, scope checks apply, and the same service layer handles API/CLI/MCP behavior. |
+Deterministic providers prove **wiring**. Production quality, corporate IdP,
+multi-DGX, and `claimable_100` require operator configuration and evidence.
 
-## 7. Platform Deployment Evaluation
+## Next
 
-| Field | Details |
-|---|---|
-| User | Platform team. |
-| Problem | The team needs to evaluate whether the service can run in their cluster shape. |
-| Workflow | Render Helm, run Compose config validation, dry-run Ansible, and inspect values for auth, stores, workers, ingress, and network policy. |
-| Success | Manifests render, auth is configured for non-local environments, durable stores are selected, and rollout dependencies are explicit. |
-
-## Non-Goals
-
-| Not a fit | Why |
-|---|---|
-| Image-only OCR extraction | The project consumes text/spans; it does not extract text from images. |
-| Blind live-provider proxying | Live providers are opt-in and require credential, retention, and quality review. |
-| Automatic legal certification | The service records metadata and review decisions; it does not provide legal advice. |
-| Public model hosting | Model weights and runtime selection are operator-managed. |
-
-## Acceptance Criteria For Any Use Case
-
-- Input and output contracts are versioned.
-- Provider identity and retention class are visible in output.
-- Failure responses are bounded and actionable.
-- Local examples are reproducible without credentials.
-- Sensitive provider paths require explicit configuration.
+- [user/03-use-cases.md](user/03-use-cases.md) — full narratives  
+- [user/05-api-cli-mcp-cookbook.md](user/05-api-cli-mcp-cookbook.md) — recipes  
+- [user/07-deployment-profiles.md](user/07-deployment-profiles.md) — profiles  

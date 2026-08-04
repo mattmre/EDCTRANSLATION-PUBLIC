@@ -2,6 +2,11 @@
 
 EDC Translation supports Python editable installs, optional runtime extras, Docker Compose smoke stacks, and local container builds.
 
+**After install:** follow the full user path in
+[docs/user/01-getting-started.md](docs/user/01-getting-started.md) and the
+[user guide hub](docs/user/README.md). Short path:
+[docs/02-QUICKSTART-5-MINUTE-SUCCESS.md](docs/02-QUICKSTART-5-MINUTE-SUCCESS.md).
+
 ## Requirements
 
 | Requirement | Minimum |

@@ -16,6 +16,7 @@ public registry publication.
 
 | You need… | Go to |
 |---|---|
+| **End-user get started / use cases / cookbook** | **[docs/user/README.md](../user/README.md)** (preferred for app developers) |
 | How to read this series | [How to use this series](#how-to-use-this-series) |
 | Fresh machine / clean clone command path | [01-local-dev.md](01-local-dev.md) · [standup checklist](../agents/standup-checklist.md) |
 | Local stack with Docker | [02-docker-compose.md](02-docker-compose.md) |

@@ -1,5 +1,10 @@
 # System Blueprint
 
+> **User documentation hub:** [docs/user/README.md](user/README.md) — getting
+> started, concepts, use cases, configuration, cookbook, batch/scale, deploy
+> profiles, and troubleshooting for **1.2.0**.
+
+
 EDC Translation is a contract-first translation control plane for structured document workflows. It accepts raw text or `DocumentBundle v1`, validates the input, routes the request through an explicit provider policy, and emits `TranslationBundle v1` with provider, quality, custody, and review metadata.
 
 The project is intentionally narrow: it does not extract OCR text, host a managed SaaS, or ship model weights. It gives downstream systems a reproducible way to translate document text while preserving source span identity and review evidence.

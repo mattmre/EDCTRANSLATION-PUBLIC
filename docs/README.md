@@ -1,72 +1,89 @@
 # Documentation Index
 
-**Product version:** `1.2.0` · **Tier:** T2 laptop-max · **claimable_100:** `false`
+**Product version:** `1.2.0` · **License:** MIT · **claimable_100:** `false`
+without operator production packages and independent manual review.
 
-## Polished site (HTML)
+---
 
-Open in a browser (no build server required after `python scripts/build_docs_site.py`):
+## Users — start here
 
-| Page | Path |
-|------|------|
-| **Home** | [site/index.html](site/index.html) |
-| **Team setup** | [site/setup/index.html](site/setup/index.html) |
-| **Help center** | [site/help/index.html](site/help/index.html) |
-| **AI agents** | [site/agents/index.html](site/agents/index.html) |
-| **Architecture** | [site/architecture/index.html](site/architecture/index.html) |
-| **Presentations** | [site/presentations/index.html](site/presentations/index.html) |
+| Guide | Path |
+|-------|------|
+| **User guide hub** | [**user/README.md**](user/README.md) |
+| Getting started (install, first translate, API) | [user/01-getting-started.md](user/01-getting-started.md) |
+| Concepts (DocumentBundle / TranslationBundle, jobs, auth) | [user/02-concepts-and-architecture.md](user/02-concepts-and-architecture.md) |
+| Use cases (OCR sidecar, batch, agents, farm, air-gap, …) | [user/03-use-cases.md](user/03-use-cases.md) |
+| Configuration reference (env, providers, rate limits) | [user/04-configuration-reference.md](user/04-configuration-reference.md) |
+| API / CLI / MCP cookbook | [user/05-api-cli-mcp-cookbook.md](user/05-api-cli-mcp-cookbook.md) |
+| Batch and scale (100k-doc style campaigns) | [user/06-batch-and-scale.md](user/06-batch-and-scale.md) |
+| Deployment profiles (solo → Compose → Helm) | [user/07-deployment-profiles.md](user/07-deployment-profiles.md) |
+| Troubleshooting | [user/08-troubleshooting.md](user/08-troubleshooting.md) |
+| Staging / production **live testing** | [setup/13-staging-production-test-deploy.md](setup/13-staging-production-test-deploy.md) |
+| Live provider opt-in | [live-provider-setup.md](live-provider-setup.md) |
+| OpenAPI | [api/openapi.json](api/openapi.json) |
+| Release notes | [releases/v1.2.0.md](releases/v1.2.0.md) |
 
-Rebuild HTML from markdown sources:
+---
+
+## Operators — deeper stand-up series
+
+| Topic | Path |
+|-------|------|
+| Setup overview (map) | [setup/00-overview.md](setup/00-overview.md) |
+| Local dev | [setup/01-local-dev.md](setup/01-local-dev.md) |
+| Docker Compose | [setup/02-docker-compose.md](setup/02-docker-compose.md) |
+| Multi-host farm | [setup/03-farm-multihost.md](setup/03-farm-multihost.md) |
+| OIDC auth | [setup/04-oidc-auth.md](setup/04-oidc-auth.md) |
+| Helm / k8s | [setup/05-helm-k8s.md](setup/05-helm-k8s.md) |
+| Validation gates | [setup/06-validation.md](setup/06-validation.md) |
+| CLI and API | [setup/07-cli-and-api.md](setup/07-cli-and-api.md) |
+| Workers and queues | [setup/08-workers-and-queues.md](setup/08-workers-and-queues.md) |
+| Providers and engines | [setup/09-providers-and-engines.md](setup/09-providers-and-engines.md) |
+| Admin and browser | [setup/10-admin-and-browser.md](setup/10-admin-and-browser.md) |
+| Release and publish | [setup/11-release-and-publish.md](setup/11-release-and-publish.md) |
+| Security hardening | [setup/12-security-hardening.md](setup/12-security-hardening.md) |
+
+Help center: [help/](help/) (FAQ, glossary, decision tree, roles, troubleshooting).
+
+Runbooks: [runbooks/](runbooks/) · ADRs: [adr/](adr/).
+
+---
+
+## Public product docs (numbered suite)
+
+When present in the public mirror, the numbered guides complement the user hub:
+
+| Doc | Topic |
+|-----|--------|
+| `docs/00-SYSTEM-BLUEPRINT.md` | System blueprint |
+| `docs/02-QUICKSTART-5-MINUTE-SUCCESS.md` | Short quickstart |
+| `docs/04-USE-CASES.md` | Use-case index |
+| `docs/06-CONFIGURATION-REFERENCE.md` | Compact config tables |
+| `docs/API-REFERENCE.md` | API overview |
+
+Prefer **`docs/user/`** when both exist — it is the most complete user path for
+1.2.0.
+
+---
+
+## HTML site (optional rebuild)
 
 ```bash
 python scripts/build_docs_site.py
 ```
 
-## Markdown sources (canonical for edits)
-
-| Topic | Path |
-|-------|------|
-| Team setup (00–12) | [setup/](setup/) — local → compose → farm → OIDC → Helm → validation → CLI/API → workers → providers → admin → release → security |
-| Help (FAQ, troubleshooting, roles, glossary, decision tree, quick ref) | [help/](help/) |
-| AI agent playbooks | [agents/](agents/) · root [AGENTS.md](../AGENTS.md) |
-| Architecture (overview, honesty, data-flow, topology, security) | [architecture/](architecture/) |
-| Product release notes | [releases/v1.2.0.md](releases/v1.2.0.md) |
-| ZRC T2 certification | [certification/zrc-report-20260729.md](certification/zrc-report-20260729.md) |
-| Operator one-pager | [certification/zrc-evidence-20260729/OPERATOR_T2PLUS.md](certification/zrc-evidence-20260729/OPERATOR_T2PLUS.md) |
-| Fidelity ladder | [certification/zrc-evidence-20260729/fidelity-ladder.md](certification/zrc-evidence-20260729/fidelity-ladder.md) |
-| BHS truth | [../BHS_STATUS.md](../BHS_STATUS.md) |
-| Next session | [next-session.md](next-session.md) |
-| OpenAPI | [api/openapi.json](api/openapi.json) |
-| ADRs | [adr/README.md](adr/README.md) |
-| Live providers | [live-provider-setup.md](live-provider-setup.md) |
-| Local stack runbook | [local-stack-runbook.md](local-stack-runbook.md) |
-| Upgrade / rollback runbook | [runbooks/upgrade_rollback.md](runbooks/upgrade_rollback.md) |
-| Incident response runbook | [runbooks/incident_response.md](runbooks/incident_response.md) |
-| Production-test readiness | [aep-remediation/20260730-arch-aep-exhaust/e2e-validation/production-test-readiness/](aep-remediation/20260730-arch-aep-exhaust/e2e-validation/production-test-readiness/) |
-| Auth roadmap | [auth-security-roadmap.md](auth-security-roadmap.md) |
-| Capability inventory | [v1-input-output-capability-inventory.md](v1-input-output-capability-inventory.md) |
-| Conventions / brutal honesty | [conventions/](conventions/) |
-
-## Presentations (HTML decks)
-
-| Deck | File |
+| Page | Path |
 |------|------|
-| Product overview | [site/presentations/01-product-overview.html](site/presentations/01-product-overview.html) |
-| Team stand-up | [site/presentations/02-team-standup.html](site/presentations/02-team-standup.html) |
-| AI agents | [site/presentations/03-ai-agents.html](site/presentations/03-ai-agents.html) |
-| Architecture | [site/presentations/04-architecture.html](site/presentations/04-architecture.html) |
-| Operations | [site/presentations/05-operations.html](site/presentations/05-operations.html) |
-| Security & honesty | [site/presentations/06-security-honesty.html](site/presentations/06-security-honesty.html) |
+| Home | [site/index.html](site/index.html) |
+| Setup | [site/setup/index.html](site/setup/index.html) |
+| Help | [site/help/index.html](site/help/index.html) |
 
-## Historical / campaign artifacts
+Some checkouts omit `docs/site/` until the builder is run.
 
-Dated audits, goal narratives, phase ledgers, and AEP packages remain under
-`docs/` and `docs/aep-remediation/`. Their dates and SHAs define the baseline
-they describe; prefer the **polished site** and **1.2.0 / ZRC T2** docs for
-current stand-up.
+---
 
-| Historical topic | Example entry |
-|------------------|---------------|
-| Operational validation goals | [goal-narrative-operational-validation-2026-07-28.md](goal-narrative-operational-validation-2026-07-28.md) |
-| Operator unblock packets | [operator-unblock-packets.md](operator-unblock-packets.md) |
-| Draft public v1 ceremony | [releases/v1.0.0-draft.md](releases/v1.0.0-draft.md) (still operator-gated; product number is **1.2.0**) |
-| ARCH-AEP packages | [aep-remediation/](aep-remediation/) |
+## Honesty
+
+Local deterministic paths, Compose, Helm templates, and unit tests prove
+**product wiring**. They do not by themselves prove production BHS 100,
+corporate IdP approval, multi-DGX, or auto-publish to public registries.

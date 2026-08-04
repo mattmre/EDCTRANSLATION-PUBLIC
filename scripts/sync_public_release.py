@@ -54,6 +54,7 @@ ALLOW_PATHS: tuple[str, ...] = (
     "docs/runbooks",
     "docs/adr",
     "docs/setup",
+    "docs/user",
     "docs/releases/v1.2.0.md",
     "docs/README.md",
     # Product tests (no secrets in fixtures by design); still scanned.

@@ -1,5 +1,8 @@
 # Deployment
 
+> **Profiles and decision tree:** [docs/user/07-deployment-profiles.md](user/07-deployment-profiles.md) ·
+> **Staging live test:** [docs/setup/13-staging-production-test-deploy.md](setup/13-staging-production-test-deploy.md)
+
 EDC Translation supports a graduated deployment path: Python for development, Docker Compose for local integration, staging-like Compose for durable-store validation, Helm for Kubernetes, GitOps for repeatable cluster rollout, and Ansible for inventory-driven automation.
 
 ## Deployment Modes

@@ -1,132 +1,102 @@
 # Configuration Reference
 
-Configuration is environment-variable driven. Public examples use safe local defaults and avoid real secrets.
+> **Canonical detailed configuration:**
+> [docs/user/04-configuration-reference.md](user/04-configuration-reference.md)
 
-## Core Runtime
+Configuration is environment-variable driven. Helm values map into the same
+names. Public examples use safe local defaults — never commit real secrets.
+
+## Core runtime
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `EDC_DEPLOYMENT_ENV` | `local` | Deployment class. Non-local environments should reject disabled auth. |
-| `EDC_AUTH_MODE` | `disabled` | Auth mode. Use disabled only for isolated local development. |
-| `EDC_TRANSLATION_JOB_BACKEND` | `local` | Job store backend: `local` or `postgres`. |
-| `EDC_TRANSLATION_QUEUE_BACKEND` | `local` | Queue backend: `local`, `postgres`, or `kafka`. |
-| `EDC_TRANSLATION_MODEL_REGISTRY_BACKEND` | local default | Model registry backend. Use Postgres for durable deployments. |
-| `EDC_TRANSLATION_AUTH_STORE_BACKEND` | `json` | Auth token/audit store backend: `json` or `postgres`. |
-| `EDC_TOKEN_AUDIT_STORE_PATH` | unset | JSON token/audit path for local durable auth tests. |
+| `EDC_DEPLOYMENT_ENV` | `local` | Deployment class; non-local tightens policy |
+| `EDC_AUTH_MODE` | `disabled` | `disabled` \| `static` \| `standalone_jwt` \| `oidc` |
+| `EDC_TRANSLATION_JOB_BACKEND` | `local` | `local` or `postgres` |
+| `EDC_TRANSLATION_QUEUE_BACKEND` | `local` | `local`, `postgres`, or `kafka` |
+| `EDC_TRANSLATION_GOVERNANCE_BACKEND` | local | `local` or `postgres` |
+| `EDC_TRANSLATION_POSTGRES_DSN` | unset | Durable Postgres |
+| `EDC_TRANSLATION_POSTGRES_FARM_DSN` | unset | Multi-host farm queue |
+| `EDC_TRANSLATION_BATCH_ROOT` | unset | Batch path jail under protected auth |
+| `EDC_TRANSLATION_JOB_STORE_DIR` | unset | File job store directory |
 
-## Postgres
+## Auth (high level)
+
+| Mode | When |
+|---|---|
+| `disabled` | Solo laptop only |
+| `static` | Shared lab / service tokens |
+| `standalone_jwt` | Lab JWT without corporate IdP |
+| `oidc` | Staging/production-like JWKS |
+
+## Local OpenAI-compatible models
 
 | Variable | Purpose |
 |---|---|
-| `EDC_TRANSLATION_POSTGRES_DSN` | Postgres connection string for durable stores. |
-| `PGCONNECT_TIMEOUT` | Shortens optional integration probes during tests. |
+| `EDC_TRANSLATION_LOCAL_LLM_BASE_URL` | Base URL (`…/v1`) |
+| `EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS` | Comma-separated model ids |
+| `EDC_TRANSLATION_LOCAL_LLM_API_KEY` | Optional |
+| `EDC_TRANSLATION_LIVE_SMOKE` | Set `1` only for tiny live probes |
 
-Use Postgres when you need durable job state, queue state, token/audit records, model registry records, or production-like readiness evidence.
-
-## Kafka
-
-| Variable | Purpose |
-|---|---|
-| `EDC_TRANSLATION_KAFKA_BOOTSTRAP_SERVERS` | Kafka or Redpanda bootstrap servers. |
-| `EDC_TRANSLATION_KAFKA_TOPIC` | Work item topic. |
-| `EDC_TRANSLATION_KAFKA_CONSUMER_GROUP` | Worker consumer group. |
-
-Kafka is optional. Use it when you need distributed worker fanout rather than a single local or Postgres-backed queue.
-
-## CT2 Providers
+## CT2
 
 | Variable | Purpose |
 |---|---|
-| `EDC_TRANSLATION_LOCAL_CT2_OPUS_MODEL_DIR` | Local OPUS CT2 model directory. |
-| `EDC_TRANSLATION_LOCAL_CT2_NLLB_MODEL_DIR` | Local NLLB CT2 model directory. |
-| `EDC_TRANSLATION_LOCAL_CT2_MADLAD_MODEL_DIR` | Local MADLAD CT2 model directory. |
-| `EDC_TRANSLATION_CT2_DEVICE` | `cpu` or `cuda`. |
-| `EDC_TRANSLATION_CT2_COMPUTE_TYPE` | Optional CT2 compute type. |
+| `EDC_TRANSLATION_LOCAL_CT2_*_MODEL_DIR` | OPUS / NLLB / MADLAD dirs |
+| `EDC_TRANSLATION_CT2_DEVICE` | `cpu` or `cuda` |
+| `EDC_TRANSLATION_MAX_LOADED_MODELS` | Memory pressure |
 
-Model directories should contain the runtime assets required by the selected CT2 adapter, including tokenizer assets where applicable.
+Install: `pip install -e ".[ct2]"`.
 
-## Local OpenAI-Compatible Runtime
+## Optional cloud smoke
 
 | Variable | Purpose |
 |---|---|
-| `EDC_TRANSLATION_LOCAL_LLM_BASE_URL` | Base URL for a local OpenAI-compatible runtime. |
-| `EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS` | Comma-separated model IDs to probe or prefer. |
-| `EDC_TRANSLATION_LOCAL_LLM_TIMEOUT_SECONDS` | Optional request timeout. |
+| `OPENROUTER_API_KEY` | OpenRouter |
+| `GOOGLE_API_KEY` / `GEMINI_API_KEY` | Gemini |
+| `EDC_TRANSLATION_OPENROUTER_MODEL_IDS` | OpenRouter models |
+| `EDC_TRANSLATION_GOOGLE_MODEL_ID` | Gemini model |
 
-The runtime should support:
+Requires `EDC_TRANSLATION_LIVE_SMOKE=1`. See [live-provider-setup.md](live-provider-setup.md).
 
-- `GET /v1/models`
-- `POST /v1/chat/completions`
+## Rate limits and body size
 
-## Optional Cloud Providers
+Tune via env families for submit / MCP / auth / session limits and Helm
+`rateLimits`. Prefer **queue + workers** for bulk instead of raising public HTTP
+limits. Details: [user/04](user/04-configuration-reference.md) and
+[user/06-batch-and-scale.md](user/06-batch-and-scale.md).
 
-| Variable | Purpose |
-|---|---|
-| `EDC_TRANSLATION_LIVE_SMOKE` | Set to `1` to allow tiny live-provider smoke checks. |
-| `OPENROUTER_API_KEY` | OpenRouter credential. |
-| `EDC_TRANSLATION_OPENROUTER_MODEL_ID` | Optional OpenRouter model ID. |
-| `GOOGLE_API_KEY` | Gemini credential. |
-| `GEMINI_API_KEY` | Alternate Gemini credential variable. |
-| `EDC_TRANSLATION_GOOGLE_MODEL_ID` | Optional Gemini model ID. |
-
-> **Warning**
-> Credentials alone should not enable production use. Review provider terms, retention, residency, logging, cost, and quality before live traffic.
-
-## Static Token And JWT Auth
+## Kafka (optional)
 
 | Variable | Purpose |
 |---|---|
-| `EDC_STATIC_API_TOKEN_HASH` | PBKDF2 hash for static bearer-token auth. |
-| `EDC_STATIC_API_TOKEN_TENANT` | Tenant bound to the static token. |
-| `EDC_STATIC_API_TOKEN_SCOPES` | Comma-separated scopes bound to the static token. |
-| `EDC_STATIC_API_TOKEN_SUBJECT` | Subject label for audit metadata. |
-| `EDC_JWT_SECRET` | HS256 signing secret for JWT paths. |
+| `EDC_TRANSLATION_KAFKA_BOOTSTRAP_SERVERS` | Brokers |
+| `EDC_TRANSLATION_KAFKA_TOPIC` | Work topic |
+| `EDC_TRANSLATION_KAFKA_CONSUMER_GROUP` | Consumer group |
 
-Never commit plaintext tokens or generated `.env` files.
+## Profile sketches
 
-## LDAP Variables
+### Laptop smoke
 
-| Variable | Purpose |
-|---|---|
-| `EDC_LDAP_URL` | LDAP endpoint. |
-| `EDC_LDAP_BIND_DN` | LDAP bind DN. |
-| `EDC_LDAP_BIND_PASSWORD` | LDAP bind password. |
+Defaults; `EDC_AUTH_MODE=disabled`; provider `deterministic_ci`.
 
-LDAP settings are deployment concerns. Public examples intentionally avoid real directory endpoints.
+### Local model
 
-## Batch Text
-
-Batch jobs receive most runtime settings in the API request:
-
-| Request field | Default | Purpose |
-|---|---|---|
-| `source_path` | required | Input file or directory path. |
-| `output_dir` | required | Output directory path. |
-| `source_language` | `auto` | Source language tag or auto detection. |
-| `target_language` | required | Target language tag. |
-| `provider_id` | `deterministic_ci` | Provider for per-file translations. |
-| `input_encoding` | `auto` | Input encoding policy. |
-| `output_encoding` | `utf-8` | Output encoding. |
-| `recursive` | `true` | Recurse directories. |
-| `file_extensions` | `[".txt"]` | File extensions to process. |
-| `write_translation_bundles` | `true` | Write sidecar bundles. |
-| `write_manifest` | `true` | Write batch manifest. |
-| `continue_on_error` | `true` | Continue after per-file failures. |
-
-## Minimum Local `.env` Example
-
-```dotenv
-EDC_DEPLOYMENT_ENV=local
-EDC_AUTH_MODE=disabled
-EDC_TRANSLATION_JOB_BACKEND=local
-EDC_TRANSLATION_QUEUE_BACKEND=local
+```bash
+export EDC_TRANSLATION_LOCAL_LLM_BASE_URL=http://127.0.0.1:11434/v1
+export EDC_TRANSLATION_LOCAL_LLM_MODEL_IDS=qwen2.5:7b-instruct
 ```
 
-## Production-Like Checklist
+### Durable workers
 
-- Set `EDC_DEPLOYMENT_ENV` to a non-local value.
-- Use non-disabled auth.
-- Use durable job, queue, token/audit, and model registry stores where needed.
-- Provide secrets through secret manager or orchestrator primitives.
-- Keep live-provider credentials out of images and source control.
-- Confirm release-readiness evidence before public claims.
+```bash
+export EDC_TRANSLATION_JOB_BACKEND=postgres
+export EDC_TRANSLATION_QUEUE_BACKEND=postgres
+export EDC_TRANSLATION_POSTGRES_DSN='postgresql://USER:PASS@HOST:5432/DB'
+```
+
+## Next
+
+- [user/04-configuration-reference.md](user/04-configuration-reference.md)  
+- [user/07-deployment-profiles.md](user/07-deployment-profiles.md)  
+- [setup/13-staging-production-test-deploy.md](setup/13-staging-production-test-deploy.md)  

@@ -9,6 +9,22 @@ operator-gated (`claimable_100` is not claimed from this tree alone).
 
 Contract-first translation services for eDiscovery, review, and structured document-processing pipelines.
 
+## Documentation (users)
+
+| Guide | Path |
+|-------|------|
+| **User guide hub** | [docs/user/README.md](docs/user/README.md) |
+| Getting started | [docs/user/01-getting-started.md](docs/user/01-getting-started.md) |
+| Use cases | [docs/user/03-use-cases.md](docs/user/03-use-cases.md) |
+| Configuration | [docs/user/04-configuration-reference.md](docs/user/04-configuration-reference.md) |
+| API/CLI/MCP cookbook | [docs/user/05-api-cli-mcp-cookbook.md](docs/user/05-api-cli-mcp-cookbook.md) |
+| Batch and scale | [docs/user/06-batch-and-scale.md](docs/user/06-batch-and-scale.md) |
+| Deployment profiles | [docs/user/07-deployment-profiles.md](docs/user/07-deployment-profiles.md) |
+| Troubleshooting | [docs/user/08-troubleshooting.md](docs/user/08-troubleshooting.md) |
+| 5-minute quickstart | [docs/02-QUICKSTART-5-MINUTE-SUCCESS.md](docs/02-QUICKSTART-5-MINUTE-SUCCESS.md) |
+| Install | [INSTALL.md](INSTALL.md) |
+| Docs index | [docs/README.md](docs/README.md) |
+
 [![CI](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/actions/workflows/ci.yml/badge.svg)](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/actions/workflows/ci.yml)
 [![Container Scan](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/actions/workflows/container-scan.yml/badge.svg)](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/actions/workflows/container-scan.yml)
 [![Discussions](https://img.shields.io/badge/GitHub-Discussions-2f81f7)](https://github.com/mattmre/EDCTRANSLATION-PUBLIC/discussions)

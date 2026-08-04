@@ -2,6 +2,8 @@
 
 EDC Translation provides a governed translation layer for structured document-processing systems. It turns raw text or `DocumentBundle v1` input into `TranslationBundle v1` output while preserving source-span identity, provider metadata, quality fields, custody references, and review hooks.
 
+**Get started:** [docs/user/README.md](user/README.md) · [docs/user/01-getting-started.md](user/01-getting-started.md) · [docs/user/03-use-cases.md](user/03-use-cases.md)
+
 ## Why It Exists
 
 Most translation integrations are direct provider calls. That is not enough for review-heavy document workflows. Teams need reproducible setup, explicit contracts, visible provider decisions, evidence metadata, and deployment paths that can run locally or in controlled infrastructure.
