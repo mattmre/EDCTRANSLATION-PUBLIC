@@ -1,4 +1,4 @@
-FROM cgr.dev/chainguard/python:latest-dev@sha256:bee63d1fd86c4b31dd2df85bb383be142e8067486e3d469265edb850af93e8e4 AS builder
+FROM cgr.dev/chainguard/python:latest-dev@sha256:d7a9ff52942e89e188372fce9049640087f48473ceeb8cee2495f8136620fc3c AS builder
 
 WORKDIR /home/nonroot/app
 COPY --chown=65532:65532 pyproject.toml README.md ./
@@ -26,7 +26,7 @@ RUN case "$EDC_TRANSLATION_INSTALL_PROFILE" in \
     /home/nonroot/venv/bin/pip install --no-cache-dir --require-hashes -r "$lock" && \
     /home/nonroot/venv/bin/pip install --no-cache-dir --no-deps --no-build-isolation .
 
-FROM cgr.dev/chainguard/python:latest@sha256:ce9aaca1f826f7f963cd031e98f8c19f993b1843096d395ea919b646e72cb8de
+FROM cgr.dev/chainguard/python:latest@sha256:ee37f5e4fb445732409626797dccb6f2a6337872def2bab48729ee61b335fa77
 
 COPY --from=builder --chown=65532:65532 /home/nonroot/venv /home/nonroot/venv
 COPY --from=builder --chown=65532:65532 /home/nonroot/stdlib-overlays /home/nonroot/stdlib-overlays
